@@ -1,0 +1,52 @@
+"""Вспомогательные функции: фильтрация рецептов и форматирование чисел."""
+from __future__ import annotations
+
+from typing import Iterable, List
+
+from .models import RecipeSummary
+
+
+def split_filter_words(filter_text: str) -> List[str]:
+    return [w for w in filter_text.strip().split() if w]
+
+
+def _word_is_hit(filter_word: str, candidate_words: Iterable[str]) -> bool:
+    fw = filter_word.lower()
+    for cw in candidate_words:
+        if cw.lower().startswith(fw):
+            return True
+    return False
+
+
+def recipe_matches_filter(summary: RecipeSummary, filter_words: List[str], and_mode: bool) -> bool:
+    """Реализует правило фильтрации, описанное в ТЗ.
+
+    Слово фильтра даёт совпадение, если оно является началом (или совпадает
+    полностью, регистронезависимо) одного из слов названия рецепта или
+    одного из его тегов. Рецепт проходит фильтр, если совпадение дают все
+    слова фильтра (and_mode=True) либо хотя бы одно (and_mode=False).
+    """
+    if not filter_words:
+        return True
+
+    name_words = summary.name.split()
+    tag_words = summary.tags  # теги сравниваются целиком, а не по словам внутри тега
+
+    hits = []
+    for fw in filter_words:
+        hit = _word_is_hit(fw, name_words) or _word_is_hit(fw, tag_words)
+        hits.append(hit)
+
+    return all(hits) if and_mode else any(hits)
+
+
+def format_quantity(value: float, decimals: int) -> str:
+    """Форматирует число с фиксированным числом знаков после запятой.
+
+    При отображении моноширинным шрифтом (Consolas) и выравнивании ячейки
+    по правому краю это даёт визуальное выравнивание по десятичной точке,
+    так как позиция точки от правого края всегда одинакова.
+    """
+    if decimals <= 0:
+        return f"{round(value):d}"
+    return f"{value:.{decimals}f}"
