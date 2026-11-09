@@ -1,4 +1,5 @@
 """Формирование текстового/HTML представления рецепта для экспорта."""
+
 from __future__ import annotations
 
 from html import escape
@@ -14,7 +15,9 @@ def _scale_factor(recipe: Recipe, desired_yield: float) -> float:
     return desired_yield / original_sum
 
 
-def render_text(recipe: Recipe, desired_yield: float, only_products: bool, decimals: int) -> str:
+def render_text(
+    recipe: Recipe, desired_yield: float, only_products: bool, decimals: int
+) -> str:
     scale = _scale_factor(recipe, desired_yield)
     lines: list[str] = [recipe.name, "=" * len(recipe.name), ""]
 
@@ -32,7 +35,9 @@ def render_text(recipe: Recipe, desired_yield: float, only_products: bool, decim
         lines.append(recipe.intro)
         lines.append("")
 
-    lines.append(f"Выход: {format_quantity(recipe.yield_qty, decimals)} {recipe.yield_unit}".rstrip())
+    lines.append(
+        f"Выход: {format_quantity(recipe.yield_qty, decimals)} {recipe.yield_unit}".rstrip()
+    )
     lines.append("")
 
     step_no = 0
@@ -57,7 +62,9 @@ def render_text(recipe: Recipe, desired_yield: float, only_products: bool, decim
     return "\n".join(lines)
 
 
-def render_html(recipe: Recipe, desired_yield: float, only_products: bool, decimals: int) -> str:
+def render_html(
+    recipe: Recipe, desired_yield: float, only_products: bool, decimals: int
+) -> str:
     scale = _scale_factor(recipe, desired_yield)
     parts: list[str] = [
         "<html><head><meta charset='utf-8'>"

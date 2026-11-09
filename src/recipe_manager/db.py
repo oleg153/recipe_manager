@@ -1,9 +1,9 @@
 """Слой доступа к SQLite базе данных рецептов."""
+
 from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
-from typing import List, Optional
 
 from .models import BodyItem, ProductItem, Recipe, RecipeSummary, StepItem
 
@@ -71,8 +71,10 @@ class Database:
     # ------------------------------------------------------------------
     # Список рецептов
     # ------------------------------------------------------------------
-    def list_recipe_summaries(self) -> List[RecipeSummary]:
-        cur = self.conn.execute("SELECT id, name FROM recipes ORDER BY name COLLATE NOCASE")
+    def list_recipe_summaries(self) -> list[RecipeSummary]:
+        cur = self.conn.execute(
+            "SELECT id, name FROM recipes ORDER BY name COLLATE NOCASE"
+        )
         rows = cur.fetchall()
         result = []
         for row in rows:
@@ -80,7 +82,7 @@ class Database:
             result.append(RecipeSummary(id=row["id"], name=row["name"], tags=tags))
         return result
 
-    def _get_recipe_tag_names(self, recipe_id: int) -> List[str]:
+    def _get_recipe_tag_names(self, recipe_id: int) -> list[str]:
         cur = self.conn.execute(
             """
             SELECT t.name AS name
@@ -93,7 +95,7 @@ class Database:
         )
         return [r["name"] for r in cur.fetchall()]
 
-    def find_recipe_id_by_name(self, name: str) -> Optional[int]:
+    def find_recipe_id_by_name(self, name: str) -> int | None:
         """Ищет рецепт с точным совпадением названия (регистронезависимо).
 
         Используется импортом из Excel, чтобы не плодить дубликаты при
@@ -108,7 +110,9 @@ class Database:
     # Загрузка одного рецепта
     # ------------------------------------------------------------------
     def get_recipe(self, recipe_id: int) -> Recipe:
-        row = self.conn.execute("SELECT * FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
+        row = self.conn.execute(
+            "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
+        ).fetchone()
         if row is None:
             raise KeyError(f"Recipe {recipe_id} not found")
 
@@ -124,7 +128,7 @@ class Database:
         )
 
         item_rows = self.conn.execute(
-            "SELECT * FROM recipe_items WHERE recipe_id = ? ORDER BY position ASC",
+            "SELECT * FROM recipe_items WHERE recipe_id = ? ORDER BY position ",
             (recipe_id,),
         ).fetchall()
         for ir in item_rows:
@@ -146,30 +150,38 @@ class Database:
                 recipe.body.append(BodyItem.of_step(step))
         return recipe
 
-    def get_image(self, image_id: int) -> Optional[bytes]:
-        row = self.conn.execute("SELECT data FROM images WHERE id = ?", (image_id,)).fetchone()
+    def get_image(self, image_id: int) -> bytes | None:
+        row = self.conn.execute(
+            "SELECT data FROM images WHERE id = ?", (image_id,)
+        ).fetchone()
         return bytes(row["data"]) if row else None
 
     # ------------------------------------------------------------------
     # Сохранение (вставка изображения выполняется только если байты заданы;
     # существующий photo_id используется как есть, если фото не менялось)
     # ------------------------------------------------------------------
-    def _store_image_if_needed(self, photo_bytes: Optional[bytes], photo_id: Optional[int]) -> Optional[int]:
+    def _store_image_if_needed(
+        self, photo_bytes: bytes | None, photo_id: int | None
+    ) -> int | None:
         if photo_bytes:
-            cur = self.conn.execute("INSERT INTO images (data) VALUES (?)", (sqlite3.Binary(photo_bytes),))
+            cur = self.conn.execute(
+                "INSERT INTO images (data) VALUES (?)", (sqlite3.Binary(photo_bytes),)
+            )
             return cur.lastrowid
         return photo_id
 
-    def _get_or_create_tag(self, name: str) -> int:
+    def _get_or_create_tag(self, name: str) -> int | None:
         name = name.strip()
-        cur = self.conn.execute("SELECT id FROM tags WHERE name = ? COLLATE NOCASE", (name,))
+        cur = self.conn.execute(
+            "SELECT id FROM tags WHERE name = ? COLLATE NOCASE", (name,)
+        )
         row = cur.fetchone()
         if row:
             return row["id"]
         cur = self.conn.execute("INSERT INTO tags (name) VALUES (?)", (name,))
         return cur.lastrowid
 
-    def save_recipe(self, recipe: Recipe) -> int:
+    def save_recipe(self, recipe: Recipe) -> int | None:
         """Вставляет новый рецепт или полностью обновляет существующий.
 
         Возвращает id сохранённого рецепта. Старые строки recipe_items и
@@ -185,7 +197,14 @@ class Database:
                 INSERT INTO recipes (name, intro, photo_id, yield_qty, yield_unit, closing_text)
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (recipe.name, recipe.intro, photo_id, recipe.yield_qty, recipe.yield_unit, recipe.closing_text),
+                (
+                    recipe.name,
+                    recipe.intro,
+                    photo_id,
+                    recipe.yield_qty,
+                    recipe.yield_unit,
+                    recipe.closing_text,
+                ),
             )
             recipe_id = cur.lastrowid
         else:
@@ -196,12 +215,24 @@ class Database:
                 SET name = ?, intro = ?, photo_id = ?, yield_qty = ?, yield_unit = ?, closing_text = ?
                 WHERE id = ?
                 """,
-                (recipe.name, recipe.intro, photo_id, recipe.yield_qty, recipe.yield_unit, recipe.closing_text, recipe_id),
+                (
+                    recipe.name,
+                    recipe.intro,
+                    photo_id,
+                    recipe.yield_qty,
+                    recipe.yield_unit,
+                    recipe.closing_text,
+                    recipe_id,
+                ),
             )
             # Старые элементы тела полностью удаляем и создаём заново —
             # так проще всего корректно обработать любое изменение порядка.
-            self.conn.execute("DELETE FROM recipe_items WHERE recipe_id = ?", (recipe_id,))
-            self.conn.execute("DELETE FROM recipe_tags WHERE recipe_id = ?", (recipe_id,))
+            self.conn.execute(
+                "DELETE FROM recipe_items WHERE recipe_id = ?", (recipe_id,)
+            )
+            self.conn.execute(
+                "DELETE FROM recipe_tags WHERE recipe_id = ?", (recipe_id,)
+            )
 
         for position, bi in enumerate(recipe.body):
             if bi.kind == "product" and bi.product:

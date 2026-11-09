@@ -3,6 +3,7 @@
 Запуск: recipe-manager /путь/к/базе.db
 (или: python -m recipe_manager.main /путь/к/базе.db)
 """
+
 from __future__ import annotations
 
 import argparse

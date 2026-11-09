@@ -8,9 +8,8 @@
 Для строки-шага единственная объединённая ячейка (колонки 1-3) курсивом
 показывает текст шага, начинаясь правее колонки названий продуктов.
 """
-from __future__ import annotations
 
-from typing import List, Optional
+from __future__ import annotations
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
@@ -38,7 +37,7 @@ PHOTO_MARKER_ROLE = Qt.ItemDataRole.UserRole + 1
 class BodyEditor(QWidget):
     def __init__(self, image_loader=None, parent: QWidget | None = None):
         super().__init__(parent)
-        self._items: List[BodyItem] = []
+        self._items: list[BodyItem] = []
         self._image_loader = image_loader
 
         self.table = QTableWidget(0, 4)
@@ -52,10 +51,18 @@ class BodyEditor(QWidget):
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setWordWrap(True)
-        self.table.horizontalHeader().setSectionResizeMode(COL_NAME, QHeaderView.ResizeMode.Interactive)
-        self.table.horizontalHeader().setSectionResizeMode(COL_QTY, QHeaderView.ResizeMode.Interactive)
-        self.table.horizontalHeader().setSectionResizeMode(COL_UNIT, QHeaderView.ResizeMode.Interactive)
-        self.table.horizontalHeader().setSectionResizeMode(COL_COMMENT, QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(
+            COL_NAME, QHeaderView.ResizeMode.Interactive
+        )
+        self.table.horizontalHeader().setSectionResizeMode(
+            COL_QTY, QHeaderView.ResizeMode.Interactive
+        )
+        self.table.horizontalHeader().setSectionResizeMode(
+            COL_UNIT, QHeaderView.ResizeMode.Interactive
+        )
+        self.table.horizontalHeader().setSectionResizeMode(
+            COL_COMMENT, QHeaderView.ResizeMode.Stretch
+        )
         self.table.setColumnWidth(COL_NAME, 220)
         self.table.setColumnWidth(COL_QTY, 90)
         self.table.setColumnWidth(COL_UNIT, 90)
@@ -67,7 +74,14 @@ class BodyEditor(QWidget):
         delete_btn = QPushButton("Удалить")
         up_btn = QPushButton("Вверх")
         down_btn = QPushButton("Вниз")
-        for b in (add_product_btn, add_step_btn, edit_btn, delete_btn, up_btn, down_btn):
+        for b in (
+            add_product_btn,
+            add_step_btn,
+            edit_btn,
+            delete_btn,
+            up_btn,
+            down_btn,
+        ):
             b.setFont(text_font())
 
         add_product_btn.clicked.connect(self._add_product)
@@ -78,7 +92,14 @@ class BodyEditor(QWidget):
         down_btn.clicked.connect(lambda: self._move_selected(1))
 
         btn_row = QHBoxLayout()
-        for b in (add_product_btn, add_step_btn, edit_btn, delete_btn, up_btn, down_btn):
+        for b in (
+            add_product_btn,
+            add_step_btn,
+            edit_btn,
+            delete_btn,
+            up_btn,
+            down_btn,
+        ):
             btn_row.addWidget(b)
         btn_row.addStretch(1)
 
@@ -91,15 +112,19 @@ class BodyEditor(QWidget):
     def set_image_loader(self, loader) -> None:
         self._image_loader = loader
 
-    def set_items(self, items: List[BodyItem]) -> None:
+    def set_items(self, items: list[BodyItem]) -> None:
         self._items = list(items)
         self._refresh()
 
-    def items(self) -> List[BodyItem]:
+    def items(self) -> list[BodyItem]:
         return list(self._items)
 
-    def _selected_row(self) -> Optional[int]:
-        rows = self.table.selectionModel().selectedRows() if self.table.selectionModel() else []
+    def _selected_row(self) -> int | None:
+        rows = (
+            self.table.selectionModel().selectedRows()
+            if self.table.selectionModel()
+            else []
+        )
         if rows:
             return rows[0].row()
         idx = self.table.currentRow()
@@ -163,7 +188,9 @@ class BodyEditor(QWidget):
         self._refresh(select_row=new_row)
 
     # ------------------------------------------------------------------
-    def _refresh(self, select_row: Optional[int] = None, select_last: bool = False) -> None:
+    def _refresh(
+        self, select_row: int | None = None, select_last: bool = False
+    ) -> None:
         decimals = get_qty_decimals()
         self.table.clearSpans()
         self.table.setRowCount(len(self._items))
@@ -184,23 +211,31 @@ class BodyEditor(QWidget):
         name_item = QTableWidgetItem(product.name)
         name_item.setFont(text_font())
         name_item.setToolTip(product.name)
-        name_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        name_item.setTextAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self.table.setItem(row, COL_NAME, name_item)
 
         qty_item = QTableWidgetItem(format_quantity(product.quantity, decimals))
         qty_item.setFont(number_font(bold=True))
-        qty_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        qty_item.setTextAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
         self.table.setItem(row, COL_QTY, qty_item)
 
         unit_item = QTableWidgetItem(product.unit)
         unit_item.setFont(text_font(bold=True))
-        unit_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        unit_item.setTextAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self.table.setItem(row, COL_UNIT, unit_item)
 
         comment_item = QTableWidgetItem(product.comment)
         comment_item.setFont(text_font())
         comment_item.setToolTip(product.comment)
-        comment_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        comment_item.setTextAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self.table.setItem(row, COL_COMMENT, comment_item)
 
     def _fill_step_row(self, row: int, step: StepItem) -> None:
@@ -213,7 +248,9 @@ class BodyEditor(QWidget):
         f = text_font(italic=True)
         step_item.setFont(f)
         step_item.setToolTip(step.text)
-        step_item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        step_item.setTextAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         step_item.setForeground(QColor("#2c3e50"))
         self.table.setItem(row, COL_QTY, step_item)
         self.table.setSpan(row, COL_QTY, 1, 3)

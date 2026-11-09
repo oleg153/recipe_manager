@@ -3,6 +3,7 @@
 Согласно ТЗ: базовый размер шрифта — в 1.5 раза больше стандартного,
 для числовых значений используется Consolas, для остального текста — Cambria.
 """
+
 from __future__ import annotations
 
 from PyQt6.QtGui import QFont
@@ -10,18 +11,22 @@ from PyQt6.QtWidgets import QApplication
 
 TEXT_FAMILY = "Cambria"
 NUMBER_FAMILY = "Consolas"
-SCALE = 1.5
+SCALE = 1.0
 
 
 def base_point_size() -> float:
     app = QApplication.instance()
-    default_size = app.font().pointSizeF() if app else 10.0
+    default_size = app.font().pointSizeF() if app else 10.0  # ty: ignore[unresolved-attribute]
     if default_size <= 0:
         default_size = 10.0
     return default_size * SCALE
 
 
 def apply_application_font(app: QApplication) -> None:
+    """
+
+    :rtype: None
+    """
     size = app.font().pointSizeF()
     if size <= 0:
         size = 10.0

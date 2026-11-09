@@ -1,7 +1,6 @@
 """Окно создания/редактирования рецепта."""
-from __future__ import annotations
 
-from typing import Optional
+from __future__ import annotations
 
 from PyQt6.QtWidgets import (
     QDialog,
@@ -26,13 +25,15 @@ from ..widgets.tag_editor import TagEditor
 
 
 class RecipeEditorWindow(QDialog):
-    def __init__(self, db: Database, recipe: Optional[Recipe] = None, parent: QWidget | None = None):
+    def __init__(
+        self, db: Database, recipe: Recipe | None = None, parent: QWidget | None = None
+    ):
         super().__init__(parent)
         self.db = db
         self._editing_id = recipe.id if recipe else None
         self.setWindowTitle("Редактирование рецепта" if recipe else "Новый рецепт")
         self.setFont(text_font())
-        self.resize(900, 800)
+        self.resize(900, 1000)
 
         # --- Название ---
         self.name_edit = QLineEdit()
@@ -42,10 +43,10 @@ class RecipeEditorWindow(QDialog):
         self.intro_edit = QPlainTextEdit()
         self.intro_edit.setFont(text_font())
         self.intro_edit.setPlaceholderText("Необязательно")
-        self.intro_edit.setMaximumHeight(90)
+        self.intro_edit.setMaximumHeight(40)
 
         # --- Фото рецепта ---
-        self.photo_picker = PhotoPicker(preview_size=140)
+        self.photo_picker = PhotoPicker(preview_size=90)
         self.photo_picker.set_loader(self.db.get_image)
 
         # --- Выход ---
@@ -66,7 +67,7 @@ class RecipeEditorWindow(QDialog):
         self.closing_edit = QPlainTextEdit()
         self.closing_edit.setFont(text_font())
         self.closing_edit.setPlaceholderText("Необязательно")
-        self.closing_edit.setMaximumHeight(90)
+        self.closing_edit.setMaximumHeight(50)
 
         # --- Теги ---
         self.tag_editor = TagEditor()
@@ -87,10 +88,11 @@ class RecipeEditorWindow(QDialog):
         tags_label.setFont(text_font(bold=True))
 
         buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+            QDialogButtonBox.StandardButton.Save
+            | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Save).setText("Сохранить")
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Отмена")
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText("Сохранить")  # ty: ignore[unresolved-attribute]
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Отмена")  # ty: ignore[unresolved-attribute]
         buttons.accepted.connect(self._on_save)
         buttons.rejected.connect(self.reject)
 
