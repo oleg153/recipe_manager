@@ -45,22 +45,22 @@ class BodyEditor(QWidget):
             ["Название", "Кол-во", "Ед. изм.", "Комментарий / текст шага"]
         )
         self.table.setFont(text_font())
-        self.table.horizontalHeader().setFont(text_font(bold=True))
-        self.table.verticalHeader().setVisible(False)
+        self.table.horizontalHeader().setFont(text_font(bold=True))  # ty: ignore[unresolved-attribute]
+        self.table.verticalHeader().setVisible(False)  # ty: ignore[unresolved-attribute]
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setWordWrap(True)
-        self.table.horizontalHeader().setSectionResizeMode(
+        self.table.horizontalHeader().setSectionResizeMode(  # ty: ignore[unresolved-attribute]
             COL_NAME, QHeaderView.ResizeMode.Interactive
         )
-        self.table.horizontalHeader().setSectionResizeMode(
+        self.table.horizontalHeader().setSectionResizeMode(  # ty: ignore[unresolved-attribute]
             COL_QTY, QHeaderView.ResizeMode.Interactive
         )
-        self.table.horizontalHeader().setSectionResizeMode(
+        self.table.horizontalHeader().setSectionResizeMode(  # ty: ignore[unresolved-attribute]
             COL_UNIT, QHeaderView.ResizeMode.Interactive
         )
-        self.table.horizontalHeader().setSectionResizeMode(
+        self.table.horizontalHeader().setSectionResizeMode(  # ty: ignore[unresolved-attribute]
             COL_COMMENT, QHeaderView.ResizeMode.Stretch
         )
         self.table.setColumnWidth(COL_NAME, 220)
@@ -121,7 +121,7 @@ class BodyEditor(QWidget):
 
     def _selected_row(self) -> int | None:
         rows = (
-            self.table.selectionModel().selectedRows()
+            self.table.selectionModel().selectedRows()  # ty: ignore[unresolved-attribute]
             if self.table.selectionModel()
             else []
         )
@@ -251,6 +251,6 @@ class BodyEditor(QWidget):
         step_item.setTextAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
-        step_item.setForeground(QColor("#2c3e50"))
+        step_item.setForeground(QColor("#5bfce2"))
         self.table.setItem(row, COL_QTY, step_item)
         self.table.setSpan(row, COL_QTY, 1, 3)

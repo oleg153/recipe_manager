@@ -1,7 +1,6 @@
 """Виджет выбора/просмотра/удаления фотографии (для рецепта и для шага)."""
-from __future__ import annotations
 
-from typing import Optional
+from __future__ import annotations
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPixmap
@@ -22,14 +21,14 @@ IMAGE_FILTER = "Изображения (*.png *.jpg *.jpeg *.bmp *.gif);;Все 
 class PhotoPicker(QWidget):
     """Показывает превью фото и кнопки «Обзор…» / «Удалить фото»."""
 
-    def __init__(self, preview_size: int = 160, parent: QWidget | None = None):
+    def __init__(self, preview_size: int = 200, parent: QWidget | None = None):
         super().__init__(parent)
         self._preview_size = preview_size
         # Текущие байты фото (новые, выбранные пользователем в этой сессии
         # редактирования) — None, если фото не менялось.
-        self._new_bytes: Optional[bytes] = None
+        self._new_bytes: bytes | None = None
         # id уже сохранённого в БД изображения (если есть и не было удалено).
-        self._existing_photo_id: Optional[int] = None
+        self._existing_photo_id: int | None = None
         # Флаг: пользователь явно нажал «Удалить фото».
         self._removed = False
 
@@ -62,7 +61,9 @@ class PhotoPicker(QWidget):
         self._update_preview()
 
     def _browse(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Выберите фотографию", "", IMAGE_FILTER)
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Выберите фотографию", "", IMAGE_FILTER
+        )
         if not path:
             return
         try:
@@ -81,7 +82,7 @@ class PhotoPicker(QWidget):
         self._removed = True
         self._update_preview()
 
-    def _current_pixmap_bytes(self) -> Optional[bytes]:
+    def _current_pixmap_bytes(self) -> bytes | None:
         return self._new_bytes
 
     def _update_preview(self) -> None:
@@ -124,17 +125,17 @@ class PhotoPicker(QWidget):
     def set_loader(self, loader) -> None:
         self._loader = loader
 
-    def set_existing_photo(self, photo_id: Optional[int]) -> None:
+    def set_existing_photo(self, photo_id: int | None) -> None:
         self._existing_photo_id = photo_id
         self._new_bytes = None
         self._removed = False
         self._update_preview()
 
-    def result_bytes(self) -> Optional[bytes]:
+    def result_bytes(self) -> bytes | None:
         """Новые байты фото, если пользователь выбрал новый файл, иначе None."""
         return self._new_bytes
 
-    def result_photo_id(self) -> Optional[int]:
+    def result_photo_id(self) -> int | None:
         """id существующего фото, которое нужно оставить как есть (если фото
         не менялось и не было удалено), иначе None."""
         if self._removed or self._new_bytes is not None:

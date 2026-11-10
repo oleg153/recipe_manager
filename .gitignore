@@ -86,3 +86,5 @@ cython_debug/
 /.idea/inspectionProfiles/Project_Default.xml
 /.idea/recipe-manager.iml
 /.idea/vcs.xml
+/.idea/dataSources.xml
+/.idea/pyLspTools.xml

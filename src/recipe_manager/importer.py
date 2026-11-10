@@ -3,10 +3,12 @@
 Формат листа Excel, который понимает импортёр:
 
 * Ячейка A1 — название рецепта.
-* Начиная со строки 3 идут вперемешку строки продуктов и строки шагов:
-    - строка продукта: колонка B — название, колонка C — количество,
-      колонка D — единица измерения;
-    - строка шага: колонка C — текст шага (колонка B пустая).
+* Ячейка A2 — теги через запятую.
+* Ячейка A3 — общие слова.
+* Начиная со строки 4 идут вперемешку строки продуктов и строки шагов:
+    - строка продукта: колонка C — название, колонка D — количество,
+      колонка E — единица измерения, F - комментарий к продукту;
+    - строка шага: колонка B — текст шага.
 * Пустые строки пропускаются, пустых строк подряд может быть сколько угодно.
 
 Каждый лист книги обрабатывается как отдельный рецепт (это работает как
@@ -21,12 +23,14 @@ A1 пропускается с предупреждением.
     recipe-import БАЗА.db рецепты.xlsx --overwrite
     recipe-import БАЗА.db рецепты.xlsx --dry-run
 """
+
 from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import Any
 
 from openpyxl import load_workbook
 from openpyxl.worksheet.worksheet import Worksheet
@@ -34,10 +38,12 @@ from openpyxl.worksheet.worksheet import Worksheet
 from .db import Database
 from .models import BodyItem, ProductItem, Recipe, StepItem
 
-FIRST_BODY_ROW = 3
-COL_PRODUCT_NAME = 2  # B
-COL_QTY_OR_STEP = 3  # C
-COL_UNIT = 4  # D
+FIRST_BODY_ROW = 4
+COL_STEP_TEXT = 2  # B
+COL_PRODUCT_NAME = 3  # C
+COL_QUANTITY = 4  # D
+COL_UNIT = 5  # E
+COL_COMMENT = 6  # D
 
 
 class RecipeParseError(Exception):
@@ -50,7 +56,7 @@ def _cell_str(value) -> str:
     return str(value).strip()
 
 
-def _cell_float(value) -> Optional[float]:
+def _cell_float(value: Any) -> float | None:
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
     if isinstance(value, (int, float)):
@@ -69,29 +75,35 @@ def parse_worksheet(ws: Worksheet, source: str) -> Recipe:
         raise RecipeParseError(
             f"{source}: лист «{ws.title}» — пустая ячейка A1 (нет названия рецепта), пропущен"
         )
+    tags = [t.strip() for t in _cell_str(ws["A2"].value).split(",") if t.strip()]
+    intro = _cell_str(ws["A3"].value)
 
-    recipe = Recipe(name=title)
+    recipe = Recipe(name=title, intro=intro, tags=tags)
 
     max_row = ws.max_row or FIRST_BODY_ROW
     for row in range(FIRST_BODY_ROW, max_row + 1):
-        name = _cell_str(ws.cell(row=row, column=COL_PRODUCT_NAME).value)
-        qty_or_step_raw = ws.cell(row=row, column=COL_QTY_OR_STEP).value
+        step_text = _cell_str(ws.cell(row=row, column=COL_STEP_TEXT).value)
+        if step_text:
+            recipe.body.append(BodyItem.of_step(StepItem(text=step_text)))
+            continue
 
+        name = _cell_str(ws.cell(row=row, column=COL_PRODUCT_NAME).value)
         if name:
-            qty = _cell_float(qty_or_step_raw)
+            qty_raw = ws.cell(row=row, column=COL_QUANTITY).value
+            qty = _cell_float(qty_raw)
             unit = _cell_str(ws.cell(row=row, column=COL_UNIT).value)
+            comment = _cell_str(ws.cell(row=row, column=COL_COMMENT).value)
             if qty is None:
                 raise RecipeParseError(
                     f"{source}: лист «{ws.title}», строка {row}: "
                     f"не удалось прочитать количество продукта «{name}» "
-                    f"(значение: {qty_or_step_raw!r})"
+                    f"(значение: {qty_raw!r})"
                 )
-            recipe.body.append(BodyItem.of_product(ProductItem(name=name, quantity=qty, unit=unit)))
-            continue
-
-        step_text = _cell_str(qty_or_step_raw)
-        if step_text:
-            recipe.body.append(BodyItem.of_step(StepItem(text=step_text)))
+            recipe.body.append(
+                BodyItem.of_product(
+                    ProductItem(name=name, quantity=qty, unit=unit, comment=comment)
+                )
+            )
             continue
 
         # Полностью пустая строка — пропускаем и продолжаем читать дальше.
@@ -104,7 +116,7 @@ def parse_worksheet(ws: Worksheet, source: str) -> Recipe:
     return recipe
 
 
-def parse_workbook(path: Path) -> List[Recipe]:
+def parse_workbook(path: Path) -> list[Recipe]:
     """Возвращает список рецептов — по одному на каждый подходящий лист книги.
 
     Листы, которые не удалось разобрать (нет заголовка, нет ни одной строки
@@ -112,7 +124,7 @@ def parse_workbook(path: Path) -> List[Recipe]:
     остальных листов и файлов.
     """
     wb = load_workbook(filename=str(path), read_only=True, data_only=True)
-    recipes: List[Recipe] = []
+    recipes: list[Recipe] = []
     try:
         for ws in wb.worksheets:
             try:
@@ -124,13 +136,13 @@ def parse_workbook(path: Path) -> List[Recipe]:
     return recipes
 
 
-def find_xlsx_files(paths: Iterable[str]) -> List[Path]:
+def find_xlsx_files(paths: Iterable[str]) -> list[Path]:
     """Разворачивает список путей (файлы и/или папки) в список файлов .xlsx.
 
     Папки сканируются рекурсивно. Временные файлы Excel (~$имя.xlsx),
     которые появляются при открытой в Excel книге, пропускаются.
     """
-    files: List[Path] = []
+    files: list[Path] = []
     for p in paths:
         pp = Path(p)
         if pp.is_dir():
@@ -147,7 +159,7 @@ def find_xlsx_files(paths: Iterable[str]) -> List[Path]:
 # ----------------------------------------------------------------------
 # Командная строка
 # ----------------------------------------------------------------------
-def parse_args(argv: List[str]) -> argparse.Namespace:
+def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="recipe-import",
         description="Импорт рецептов из файлов Excel (.xlsx) в базу данных Менеджера рецептов.",
@@ -178,7 +190,7 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     extra_tags = [t.strip() for t in args.tags.split(",") if t.strip()]
 
@@ -187,7 +199,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("Не найдено ни одного файла .xlsx для импорта.", file=sys.stderr)
         return 1
 
-    db: Optional[Database] = None
+    db: Database | None = None
     if not args.dry_run:
         db = Database(args.db_path)
 
@@ -223,7 +235,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                 continue
 
             action = "заменён" if existing_id is not None else "добавлен"
-            print(f"  • «{recipe.name}»: {n_products} продукт(ов), {n_steps} шаг(ов) — {action}")
+            print(
+                f"  • «{recipe.name}»: {n_products} продукт(ов), {n_steps} шаг(ов) — {action}"
+            )
 
             if args.dry_run:
                 imported += 1
@@ -232,7 +246,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             if existing_id is not None:
                 recipe.id = existing_id
             try:
-                db.save_recipe(recipe)
+                db.save_recipe(recipe)  # ty: ignore[unresolved-attribute]
                 imported += 1
             except Exception as exc:  # noqa: BLE001
                 print(f"    [ошибка сохранения] {exc}", file=sys.stderr)

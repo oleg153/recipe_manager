@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPlainTextEdit,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -35,21 +36,11 @@ class RecipeEditorWindow(QDialog):
         self.setFont(text_font())
         self.resize(900, 1000)
 
-        # --- Название ---
+        # --- 1.1 Название ---
         self.name_edit = QLineEdit()
         self.name_edit.setFont(text_font())
 
-        # --- Вступление ---
-        self.intro_edit = QPlainTextEdit()
-        self.intro_edit.setFont(text_font())
-        self.intro_edit.setPlaceholderText("Необязательно")
-        self.intro_edit.setMaximumHeight(40)
-
-        # --- Фото рецепта ---
-        self.photo_picker = PhotoPicker(preview_size=90)
-        self.photo_picker.set_loader(self.db.get_image)
-
-        # --- Выход ---
+        # --- 1.2 Выход ---
         self.yield_qty_spin = QDoubleSpinBox()
         self.yield_qty_spin.setFont(number_font())
         self.yield_qty_spin.setDecimals(3)
@@ -60,6 +51,26 @@ class RecipeEditorWindow(QDialog):
         yield_row.addWidget(self.yield_qty_spin)
         yield_row.addWidget(self.yield_unit_edit)
 
+        # --- 1.3 Вступление ---
+        self.intro_edit_widget = QPlainTextEdit()
+        self.intro_edit_widget.setFont(text_font())
+        self.intro_edit_widget.setPlaceholderText("Необязательно")
+        self.intro_edit_widget.setMaximumHeight(60)
+
+        form = QFormLayout()
+        form.addRow("Название:", self.name_edit)
+        form.addRow("Выход:", yield_row)
+        form.addRow("Вступление:", self.intro_edit_widget)
+        # form.addRow("Фото рецепта:", self.photo_picker_widget)
+
+        # --- Фото рецепта ---
+        self.photo_picker_widget = PhotoPicker(preview_size=160)
+        self.photo_picker_widget.set_loader(self.db.get_image)
+
+        upper_row = QHBoxLayout()
+        upper_row.addLayout(form, 2)
+        upper_row.addWidget(self.photo_picker_widget, 1)
+
         # --- Тело рецепта ---
         self.body_editor = BodyEditor(image_loader=self.db.get_image)
 
@@ -67,25 +78,35 @@ class RecipeEditorWindow(QDialog):
         self.closing_edit = QPlainTextEdit()
         self.closing_edit.setFont(text_font())
         self.closing_edit.setPlaceholderText("Необязательно")
-        self.closing_edit.setMaximumHeight(50)
-
-        # --- Теги ---
-        self.tag_editor = TagEditor()
-
-        form = QFormLayout()
-        form.addRow("Название:", self.name_edit)
-        form.addRow("Вступление:", self.intro_edit)
-        form.addRow("Фото рецепта:", self.photo_picker)
-        form.addRow("Выход (количество / ед. изм.):", yield_row)
-
-        body_label = QLabel("Продукты и шаги приготовления:")
-        body_label.setFont(text_font(bold=True))
+        self.closing_edit.setMaximumHeight(90)
+        self.closing_edit.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+        )
 
         closing_label = QLabel("Заключительные слова:")
         closing_label.setFont(text_font(bold=True))
 
+        closing_edit_panel = QVBoxLayout()
+        closing_edit_panel.addWidget(closing_label)
+        closing_edit_panel.addWidget(self.closing_edit)
+        # closing_edit_panel.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+        # --- Теги ---
+        self.tag_editor = TagEditor()
+
         tags_label = QLabel("Теги:")
         tags_label.setFont(text_font(bold=True))
+
+        tags_panel = QVBoxLayout()
+        tags_panel.addChildWidget(tags_label)
+        tags_panel.addWidget(self.tag_editor)
+
+        lower_row = QHBoxLayout()
+        lower_row.addLayout(closing_edit_panel)
+        lower_row.addLayout(tags_panel)
+
+        body_label = QLabel("Продукты и шаги приготовления:")
+        body_label.setFont(text_font(bold=True))
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save
@@ -97,13 +118,15 @@ class RecipeEditorWindow(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
-        layout.addLayout(form)
+        # layout.addLayout(form)
+        layout.addLayout(upper_row)
         layout.addWidget(body_label)
         layout.addWidget(self.body_editor, stretch=1)
-        layout.addWidget(closing_label)
-        layout.addWidget(self.closing_edit)
-        layout.addWidget(tags_label)
-        layout.addWidget(self.tag_editor)
+        # layout.addWidget(closing_label)
+        # layout.addWidget(self.closing_edit)
+        # layout.addWidget(tags_label)
+        # layout.addWidget(self.tag_editor)
+        layout.addLayout(lower_row)
         layout.addWidget(buttons)
 
         if recipe is not None:
@@ -111,9 +134,9 @@ class RecipeEditorWindow(QDialog):
 
     def _load_recipe(self, recipe: Recipe) -> None:
         self.name_edit.setText(recipe.name)
-        self.intro_edit.setPlainText(recipe.intro)
+        self.intro_edit_widget.setPlainText(recipe.intro)
         if recipe.photo_id is not None:
-            self.photo_picker.set_existing_photo(recipe.photo_id)
+            self.photo_picker_widget.set_existing_photo(recipe.photo_id)
         self.yield_qty_spin.setValue(recipe.yield_qty)
         self.yield_unit_edit.setText(recipe.yield_unit)
         self.body_editor.set_items(recipe.body)
@@ -138,9 +161,9 @@ class RecipeEditorWindow(QDialog):
         recipe = Recipe(
             id=self._editing_id,
             name=name,
-            intro=self.intro_edit.toPlainText().strip(),
-            photo_bytes=self.photo_picker.result_bytes(),
-            photo_id=self.photo_picker.result_photo_id(),
+            intro=self.intro_edit_widget.toPlainText().strip(),
+            photo_bytes=self.photo_picker_widget.result_bytes(),
+            photo_id=self.photo_picker_widget.result_photo_id(),
             yield_qty=self.yield_qty_spin.value(),
             yield_unit=self.yield_unit_edit.text().strip(),
             body=self.body_editor.items(),

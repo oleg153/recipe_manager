@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QApplication
 
 TEXT_FAMILY = "Cambria"
 NUMBER_FAMILY = "Consolas"
-SCALE = 1.0
+SCALE = 1.1
 
 
 def base_point_size() -> float:

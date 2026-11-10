@@ -1,7 +1,6 @@
 """Главное окно: список рецептов, фильтр, кнопки действий."""
-from __future__ import annotations
 
-from typing import List, Optional
+from __future__ import annotations
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -101,7 +100,7 @@ class MainWindow(QMainWindow):
         self.filter_edit.blockSignals(False)
         self.and_mode_check.blockSignals(False)
 
-        self._all_summaries: List[RecipeSummary] = []
+        self._all_summaries: list[RecipeSummary] = []
         self.reload_recipes()
 
     # ------------------------------------------------------------------
@@ -131,7 +130,7 @@ class MainWindow(QMainWindow):
         self.filter_edit.clear()
 
     # ------------------------------------------------------------------
-    def _selected_recipe_id(self) -> Optional[int]:
+    def _selected_recipe_id(self) -> int | None:
         item = self.list_widget.currentItem()
         if item is None:
             return None
@@ -145,7 +144,9 @@ class MainWindow(QMainWindow):
     def _edit_selected(self) -> None:
         recipe_id = self._selected_recipe_id()
         if recipe_id is None:
-            QMessageBox.information(self, "Редактирование", "Сначала выберите рецепт в списке.")
+            QMessageBox.information(
+                self, "Редактирование", "Сначала выберите рецепт в списке."
+            )
             return
         recipe = self.db.get_recipe(recipe_id)
         dlg = RecipeEditorWindow(self.db, recipe=recipe, parent=self)
@@ -155,7 +156,9 @@ class MainWindow(QMainWindow):
     def _delete_selected(self) -> None:
         recipe_id = self._selected_recipe_id()
         if recipe_id is None:
-            QMessageBox.information(self, "Удаление", "Сначала выберите рецепт в списке.")
+            QMessageBox.information(
+                self, "Удаление", "Сначала выберите рецепт в списке."
+            )
             return
         item = self.list_widget.currentItem()
         name = item.text() if item else ""
@@ -173,7 +176,9 @@ class MainWindow(QMainWindow):
     def _export_selected(self) -> None:
         recipe_id = self._selected_recipe_id()
         if recipe_id is None:
-            QMessageBox.information(self, "Экспорт", "Сначала выберите рецепт в списке.")
+            QMessageBox.information(
+                self, "Экспорт", "Сначала выберите рецепт в списке."
+            )
             return
         recipe = self.db.get_recipe(recipe_id)
         dlg = ExportWindow(recipe, parent=self)
@@ -184,8 +189,8 @@ class MainWindow(QMainWindow):
         dlg.exec()
 
     # ------------------------------------------------------------------
-    def closeEvent(self, event) -> None:
+    def closeEvent(self, a0) -> None:
         try:
             self.db.cleanup_orphan_images()
         finally:
-            super().closeEvent(event)
+            super().closeEvent(a0)

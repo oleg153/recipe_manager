@@ -1,12 +1,13 @@
 """Вспомогательные функции: фильтрация рецептов и форматирование чисел."""
+
 from __future__ import annotations
 
-from typing import Iterable, List
+from collections.abc import Iterable
 
 from .models import RecipeSummary
 
 
-def split_filter_words(filter_text: str) -> List[str]:
+def split_filter_words(filter_text: str) -> list[str]:
     return [w for w in filter_text.strip().split() if w]
 
 
@@ -18,7 +19,9 @@ def _word_is_hit(filter_word: str, candidate_words: Iterable[str]) -> bool:
     return False
 
 
-def recipe_matches_filter(summary: RecipeSummary, filter_words: List[str], and_mode: bool) -> bool:
+def recipe_matches_filter(
+    summary: RecipeSummary, filter_words: list[str], and_mode: bool
+) -> bool:
     """Реализует правило фильтрации, описанное в ТЗ.
 
     Слово фильтра даёт совпадение, если оно является началом (или совпадает
