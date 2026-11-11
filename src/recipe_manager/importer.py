@@ -75,7 +75,7 @@ def parse_worksheet(ws: Worksheet, source: str) -> Recipe:
         raise RecipeParseError(
             f"{source}: лист «{ws.title}» — пустая ячейка A1 (нет названия рецепта), пропущен"
         )
-    tags = [t.strip() for t in _cell_str(ws["A2"].value).split(",") if t.strip()]
+    tags = _cell_str(ws["A2"].value).replace(",", " ").split()
     intro = _cell_str(ws["A3"].value)
 
     recipe = Recipe(name=title, intro=intro, tags=tags)

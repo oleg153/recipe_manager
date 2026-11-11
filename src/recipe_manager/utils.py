@@ -8,7 +8,10 @@ from .models import RecipeSummary
 
 
 def split_filter_words(filter_text: str) -> list[str]:
-    return [w for w in filter_text.strip().split() if w]
+    # заменяет все не буквы на пробелы, опускает регистр, и разбивает на слова
+    return "".join(ch if ch.isalpha() else " " for ch in filter_text.lower()).split()
+
+    # return [w for w in filter_text.strip().split() if w]
 
 
 def _word_is_hit(filter_word: str, candidate_words: Iterable[str]) -> bool:
@@ -31,9 +34,10 @@ def recipe_matches_filter(
     """
     if not filter_words:
         return True
-
-    name_words = summary.name.split()
-    tag_words = summary.tags  # теги сравниваются целиком, а не по словам внутри тега
+    name_words = split_filter_words(summary.name)
+    tag_words = [
+        tag.lower() for tag in summary.tags
+    ]  # теги сравниваются целиком, а не по словам внутри тега
 
     hits = []
     for fw in filter_words:
