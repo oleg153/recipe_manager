@@ -28,6 +28,7 @@ from ..styles import text_font
 from ..utils import recipe_matches_filter, split_filter_words
 from .export_dialog import ExportWindow
 from .recipe_editor import RecipeEditorWindow
+from .recipe_view import RecipeViewWindow
 from .settings_dialog import SettingsWindow
 
 
@@ -67,14 +68,16 @@ class MainWindow(QMainWindow):
         self.list_widget.itemDoubleClicked.connect(self._edit_selected)
 
         # --- Кнопки ---
+        show_btn = QPushButton("Показать")
         add_btn = QPushButton("Добавить")
         edit_btn = QPushButton("Редактировать")
         delete_btn = QPushButton("Удалить")
         export_btn = QPushButton("Экспортировать")
         settings_btn = QPushButton("Настройки")
-        for b in (add_btn, edit_btn, delete_btn, export_btn, settings_btn):
+        for b in (show_btn, add_btn, edit_btn, delete_btn, export_btn, settings_btn):
             b.setFont(text_font())
 
+        show_btn.clicked.connect(self._show_recipe)
         add_btn.clicked.connect(self._add_recipe)
         edit_btn.clicked.connect(self._edit_selected)
         delete_btn.clicked.connect(self._delete_selected)
@@ -82,7 +85,7 @@ class MainWindow(QMainWindow):
         settings_btn.clicked.connect(self._open_settings)
 
         btn_row = QHBoxLayout()
-        for b in (add_btn, edit_btn, delete_btn, export_btn, settings_btn):
+        for b in (show_btn, add_btn, edit_btn, delete_btn, export_btn, settings_btn):
             btn_row.addWidget(b)
 
         central = QWidget()
@@ -135,6 +138,17 @@ class MainWindow(QMainWindow):
         if item is None:
             return None
         return item.data(Qt.ItemDataRole.UserRole)
+
+    def _show_recipe(self) -> None:
+        recipe_id = self._selected_recipe_id()
+        if recipe_id is None:
+            QMessageBox.information(
+                self, "Показ рецепта", "Сначала выберите рецепт в списке."
+            )
+            return
+        recipe = self.db.get_recipe(recipe_id)
+        dlg = RecipeViewWindow(recipe=recipe, parent=self)
+        dlg.exec()
 
     def _add_recipe(self) -> None:
         dlg = RecipeEditorWindow(self.db, recipe=None, parent=self)

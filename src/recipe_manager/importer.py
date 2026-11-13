@@ -2,10 +2,12 @@
 
 Формат листа Excel, который понимает импортёр:
 
-* Ячейка A1 — название рецепта.
-* Ячейка A2 — теги через запятую.
-* Ячейка A3 — общие слова.
-* Начиная со строки 4 идут вперемешку строки продуктов и строки шагов:
+* Строка 1 ячейка A — название рецепта.
+* Строка 2 ячейка A, B — "теги:" и список тегов через запятую или пробел.
+* Строка 3 ячейка A, B — "порций:" и целое.
+* Строка 4 ячейка A, B, C — "выход:", число (float) и ед.изм.
+* Строка 5 ячейка A, B — "вступление:" и вступление.
+* Начиная со строки 6 идут вперемешку строки продуктов и строки шагов:
     - строка продукта: колонка C — название, колонка D — количество,
       колонка E — единица измерения, F - комментарий к продукту;
     - строка шага: колонка B — текст шага.
@@ -33,12 +35,13 @@ from pathlib import Path
 from typing import Any
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from .db import Database
 from .models import BodyItem, ProductItem, Recipe, StepItem
 
-FIRST_BODY_ROW = 4
+FIRST_BODY_ROW = 6
 COL_STEP_TEXT = 2  # B
 COL_PRODUCT_NAME = 3  # C
 COL_QUANTITY = 4  # D
@@ -68,17 +71,65 @@ def _cell_float(value: Any) -> float | None:
         return None
 
 
+def _cell_int(value: Any) -> int | None:
+    if isinstance(value, (int)):
+        return int(value)
+    return None
+
+
+def _get_meta_cell(
+    ws: Worksheet, source: str, row: int, col: int, expected_name: str
+) -> Any:
+    s = _cell_str(ws.cell(row=row, column=col).value)
+    if not s:
+        raise RecipeParseError(
+            f'{source}: лист «{ws.title}» — ячейка {get_column_letter(col)}{row} должна содержать "{expected_name}", пропущен'
+        )
+    return ws.cell(row=row, column=col + 1).value
+
+
 def parse_worksheet(ws: Worksheet, source: str) -> Recipe:
     """Разбирает один лист Excel в объект Recipe."""
-    title = _cell_str(ws["A1"].value)
+    col = 1
+    row = 1
+    title = _cell_str(ws.cell(row, col).value)
     if not title:
         raise RecipeParseError(
-            f"{source}: лист «{ws.title}» — пустая ячейка A1 (нет названия рецепта), пропущен"
+            f"{source}: лист «{ws.title}» — пустая ячейка {get_column_letter(col)}{row} (нет названия рецепта), пропущен"
         )
-    tags = _cell_str(ws["A2"].value).replace(",", " ").split()
-    intro = _cell_str(ws["A3"].value)
 
-    recipe = Recipe(name=title, intro=intro, tags=tags)
+    row += 1
+    tags_raw = _get_meta_cell(ws, source, row, col, "теги:")
+    tags = _cell_str(tags_raw).replace(",", " ").split()
+
+    row += 1
+    portions_raw = _get_meta_cell(ws, source, 3, 1, "порций:")
+    portions = _cell_int(portions_raw)
+    if not portions:
+        raise RecipeParseError(
+            f'{source}: лист «{ws.title}» — ячейка {get_column_letter(col + 1)}{row} не содержит количества порций ("{portions_raw}"), пропущен'
+        )
+
+    row += 1
+    yield_raw = _get_meta_cell(ws, source, row, col, "выход:")
+    yield_qty = _cell_float(yield_raw)
+    if not yield_qty:
+        raise RecipeParseError(
+            f'{source}: лист «{ws.title}» — ячейка {get_column_letter(col + 1)}{row} не содержит выход ("{yield_raw}"), пропущен'
+        )
+    yield_unit = _cell_str(ws.cell(row, col + 2).value)
+
+    row += 1
+    intro = _cell_str(_get_meta_cell(ws, source, row, col, "вступление:"))
+
+    recipe = Recipe(
+        name=title,
+        intro=intro,
+        tags=tags,
+        portions=portions,
+        yield_qty=yield_qty,
+        yield_unit=yield_unit,
+    )
 
     max_row = ws.max_row or FIRST_BODY_ROW
     for row in range(FIRST_BODY_ROW, max_row + 1):
@@ -93,6 +144,11 @@ def parse_worksheet(ws: Worksheet, source: str) -> Recipe:
             qty = _cell_float(qty_raw)
             unit = _cell_str(ws.cell(row=row, column=COL_UNIT).value)
             comment = _cell_str(ws.cell(row=row, column=COL_COMMENT).value)
+            if not unit:
+                raise RecipeParseError(
+                    f"{source}: лист «{ws.title}», строка {row}: "
+                    f"отсутствует единица измерения продукта «{name}» "
+                )
             if qty is None:
                 raise RecipeParseError(
                     f"{source}: лист «{ws.title}», строка {row}: "

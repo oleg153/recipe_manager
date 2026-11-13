@@ -18,8 +18,9 @@ CREATE TABLE IF NOT EXISTS recipes (
     name         TEXT NOT NULL,
     intro        TEXT NOT NULL DEFAULT '',
     photo_id     INTEGER REFERENCES images(id) ON DELETE SET NULL,
-    yield_qty    REAL NOT NULL DEFAULT 0,
-    yield_unit   TEXT NOT NULL DEFAULT '',
+    portions     INTEGER NOT NULL DEFAULT 1, -- how many portions the recipe is for
+    yield_qty    REAL NOT NULL DEFAULT 0,    -- yield of 1 portion
+    yield_unit   TEXT NOT NULL DEFAULT '',   -- gr, ml, pieces...
     closing_text TEXT NOT NULL DEFAULT ''
 );
 
@@ -121,6 +122,7 @@ class Database:
             name=row["name"],
             intro=row["intro"] or "",
             photo_id=row["photo_id"],
+            portions=row["portions"],
             yield_qty=row["yield_qty"] or 0.0,
             yield_unit=row["yield_unit"] or "",
             closing_text=row["closing_text"] or "",
@@ -194,13 +196,14 @@ class Database:
         if recipe.id is None:
             cur = self.conn.execute(
                 """
-                INSERT INTO recipes (name, intro, photo_id, yield_qty, yield_unit, closing_text)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO recipes (name, intro, photo_id, portions, yield_qty, yield_unit, closing_text)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     recipe.name,
                     recipe.intro,
                     photo_id,
+                    recipe.portions,
                     recipe.yield_qty,
                     recipe.yield_unit,
                     recipe.closing_text,
@@ -212,13 +215,14 @@ class Database:
             self.conn.execute(
                 """
                 UPDATE recipes
-                SET name = ?, intro = ?, photo_id = ?, yield_qty = ?, yield_unit = ?, closing_text = ?
+                SET name = ?, intro = ?, photo_id = ?, portions = ?, yield_qty = ?, yield_unit = ?, closing_text = ?
                 WHERE id = ?
                 """,
                 (
                     recipe.name,
                     recipe.intro,
                     photo_id,
+                    recipe.portions,
                     recipe.yield_qty,
                     recipe.yield_unit,
                     recipe.closing_text,

@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QSizePolicy,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -34,13 +35,16 @@ class RecipeEditorWindow(QDialog):
         self._editing_id = recipe.id if recipe else None
         self.setWindowTitle("Редактирование рецепта" if recipe else "Новый рецепт")
         self.setFont(text_font())
-        self.resize(900, 1000)
+        self.resize(900, 900)
 
         # --- 1.1 Название ---
         self.name_edit = QLineEdit()
         self.name_edit.setFont(text_font())
 
         # --- 1.2 Выход ---
+        self.portions = QSpinBox()
+        self.portions.setRange(1, 1_000_000_000)
+        self.portions.setFont(number_font())
         self.yield_qty_spin = QDoubleSpinBox()
         self.yield_qty_spin.setFont(number_font())
         self.yield_qty_spin.setDecimals(3)
@@ -48,8 +52,10 @@ class RecipeEditorWindow(QDialog):
         self.yield_unit_edit = QLineEdit()
         self.yield_unit_edit.setFont(text_font(bold=True))
         yield_row = QHBoxLayout()
-        yield_row.addWidget(self.yield_qty_spin)
-        yield_row.addWidget(self.yield_unit_edit)
+        yield_row.addWidget(self.portions, 1)
+        yield_row.addWidget(QLabel(" раз по "), 1)
+        yield_row.addWidget(self.yield_qty_spin, 5)
+        yield_row.addWidget(self.yield_unit_edit, 2)
 
         # --- 1.3 Вступление ---
         self.intro_edit_widget = QPlainTextEdit()
@@ -137,6 +143,7 @@ class RecipeEditorWindow(QDialog):
         self.intro_edit_widget.setPlainText(recipe.intro)
         if recipe.photo_id is not None:
             self.photo_picker_widget.set_existing_photo(recipe.photo_id)
+        self.portions.setValue(recipe.portions)
         self.yield_qty_spin.setValue(recipe.yield_qty)
         self.yield_unit_edit.setText(recipe.yield_unit)
         self.body_editor.set_items(recipe.body)
@@ -164,6 +171,7 @@ class RecipeEditorWindow(QDialog):
             intro=self.intro_edit_widget.toPlainText().strip(),
             photo_bytes=self.photo_picker_widget.result_bytes(),
             photo_id=self.photo_picker_widget.result_photo_id(),
+            portions=self.portions.value(),
             yield_qty=self.yield_qty_spin.value(),
             yield_unit=self.yield_unit_edit.text().strip(),
             body=self.body_editor.items(),
