@@ -1,113 +1,111 @@
-from functools import cache
-from pathlib import Path
+"""Окно RecipeView: просмотр рецепта в виде markdown-документа.
 
-from jinja2 import Environment, FileSystemLoader, Template
+Документ отображается виджетом QMLabel из библиотеки QMarkdownWidget
+(через подкласс RecipeMarkdownLabel), помещённым в QScrollArea.
+"""
+
+# todo Нужно задавать порции и выход каждой
+
+from __future__ import annotations
+
+from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import (
     QDialog,
+    QDoubleSpinBox,
     QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
-from QMarkdownWidget import QMView
 
-from recipe_manager.models import ProductItem, Recipe
-from recipe_manager.styles import text_font
-
-
-@cache
-def _get_template() -> Template:
-    """Загружает шаблон рецепта один раз за время работы программы."""
-    base_dir = Path(__file__).resolve().parent
-    templates_dir = base_dir / "resources" / "templates"
-    env = Environment(
-        loader=FileSystemLoader(str(templates_dir)),
-        autoescape=False,
-    )
-    return env.get_template("sample.md.jn")
+from ..markdown_view import original_yield_total, render_recipe_markdown
+from ..models import Recipe
+from ..settings import get_qty_decimals, get_yield_decimals
+from ..styles import number_font, text_font
+from ..widgets.markdown_label import RecipeMarkdownLabel
 
 
-class RecipeViewWindow(QDialog):
+class RecipeView(QDialog):
     def __init__(self, recipe: Recipe, parent: QWidget | None = None):
         super().__init__(parent)
         self.recipe = recipe
-        self._markdown_text: str = ""
-        self.factor = 1.0  # отношение нужного выхода к выходу рецепта
-        self.setWindowTitle("Просмотр рецепта")
+        self.setWindowTitle(f"Просмотр рецепта — {recipe.name}")
         self.setFont(text_font())
-        self.resize(900, 900)
+        self.resize(900, 800)
 
-        # --- QMarkdownWidget ---
-        self.md_view = QMView()
+        self.label = RecipeMarkdownLabel()
+        self.scroll = QScrollArea()  # ty: ignore[invalid-assignment]
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setWidget(self.label)
 
-        # --- кнопка сохранения ---
+        total = original_yield_total(recipe)
+        self.yield_spin = QDoubleSpinBox()
+        self.yield_spin.setFont(number_font())
+        self.yield_spin.setDecimals(3)
+        self.yield_spin.setRange(0.001, 10_000_000.0)
+        self.yield_spin.setValue(total if total > 0 else 1.0)
+        # Без продуктов пересчитывать нечего.
+        self.yield_spin.setEnabled(total > 0)
+        self.yield_spin.valueChanged.connect(self._render)
+
+        yield_label = QLabel("Нужный выход (сумма продуктов):")
+        yield_label.setFont(text_font())
+
         self.save_btn = QPushButton("Сохранить")
-        self.save_btn.clicked.connect(self.save_markdown)
+        self.save_btn.setFont(text_font())
+        self.save_btn.clicked.connect(self._on_save_clicked)
 
-        # --- компоновка ---
+        bottom = QHBoxLayout()
+        bottom.addWidget(yield_label)
+        bottom.addWidget(self.yield_spin)
+        bottom.addStretch(1)
+        bottom.addWidget(self.save_btn)
+
         layout = QVBoxLayout(self)
-        layout.addWidget(self.md_view)
-        layout.addWidget(self.save_btn)
+        layout.addWidget(self.scroll, stretch=1)
+        layout.addLayout(bottom)
 
-    def _load_markdown(self):
-        def set_product_row(p: ProductItem) -> dict[str, str | float]:
-            return {
-                "product": p.name,
-                "quantity": p.quantity,
-                "unit": p.unit,
-                "comment": p.comment,
-            }
+        self._render()
 
-        template = _get_template()
+    # ------------------------------------------------------------------
+    def markdown(self) -> str:
+        """Markdown-текст документа для текущего значения поля «выход»."""
+        return render_recipe_markdown(
+            self.recipe,
+            self.yield_spin.value(),
+            get_qty_decimals(),
+            get_yield_decimals(),
+        )
 
-        products = [set_product_row(p) for p in self.recipe.products()]  # ty: ignore[invalid-argument-type]
+    def _render(self, *_args) -> None:
+        bar = self.scroll.verticalScrollBar()  # ty: ignore[unresolved-attribute]
+        position = bar.value()  # ty: ignore[unresolved-attribute]
+        self.label.setMarkdown(self.markdown())
+        # Размер метки пересчитывается после возврата в цикл событий.
+        QTimer.singleShot(0, lambda: bar.setValue(position))  # ty: ignore[unresolved-attribute]
 
-        # id: int | None = None
-        # name: str = ""
-        #
-        # self.name_edit.setText(recipe.name)
-        # self.intro_edit_widget.setPlainText(recipe.intro)
-        # if recipe.photo_id is not None:
-        #     self.photo_picker_widget.set_existing_photo(recipe.photo_id)
-        # self.portions.setValue(recipe.portions)
-        # self.yield_qty_spin.setValue(recipe.yield_qty)
-        # self.yield_unit_edit.setText(recipe.yield_unit)
-        # self.body_editor.set_items(recipe.body)
-        # self.closing_edit.setPlainText(recipe.closing_text)
-        # self.tag_editor.set_tags(recipe.tags)
+    # ------------------------------------------------------------------
+    def save_to(self, path: str) -> None:
+        """Записывает markdown-документ в файл (UTF-8)."""
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(self.markdown())
 
-        # --- данные для шаблона ---
-        # total = self.recipe.sum_product_quantity()
-
-        context = {
-            "name": self.recipe.name,
-            "intro": self.recipe.intro,
-            "portions": self.recipe.portions,
-            "yield_qty": self.recipe.yield_qty,
-            "yield_unit": self.recipe.yield_unit,
-            "closing_text": self.recipe.closing_text,
-            "tags": ", ".join(self.recipe.tags),
-            "products": products,
-        }
-
-        self._markdown_text = template.render(**context)
-        self.md_view.setMarkdown(self._markdown_text)
-
-    def save_markdown(self):
+    def _on_save_clicked(self) -> None:
         path, _ = QFileDialog.getSaveFileName(
-            self, "Сохранить Markdown", "", "Markdown Files (*.md);;All Files (*)"
+            self,
+            "Сохранить документ",
+            f"{self.recipe.name}.md",
+            "Markdown (*.md);;Все файлы (*.*)",
         )
         if not path:
             return
         try:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(self._markdown_text)
-        except OSError as e:
-            print(f"Ошибка сохранения: {e}")
-
-
-# if __name__ == "__main__":
-#     app = QApplication(sys.argv)
-#     window = RecipeViewWindow()
-#     window.show()
-#     sys.exit(app.exec())
+            self.save_to(path)
+        except OSError as exc:
+            QMessageBox.critical(self, "Ошибка", f"Не удалось сохранить файл:\n{exc}")
+            return
+        QMessageBox.information(self, "Сохранено", f"Документ сохранён в файл:\n{path}")

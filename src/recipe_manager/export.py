@@ -1,18 +1,17 @@
 """Формирование текстового/HTML представления рецепта для экспорта."""
+# todo Учесть количество порций, и в диалоге, где вводим потребное количество, и в расчете строк
+# todo перевести генерауию текста на jinja
 
 from __future__ import annotations
 
 from html import escape
 
 from .models import Recipe
-from .utils import format_quantity
+from .utils import format_quantity, scale_factor
 
 
 def _scale_factor(recipe: Recipe, desired_yield: float) -> float:
-    original_sum = recipe.sum_product_quantity()
-    if original_sum <= 0 or desired_yield <= 0:
-        return 1.0
-    return desired_yield / original_sum
+    return scale_factor(recipe.sum_product_quantity(), desired_yield)
 
 
 def render_text(
@@ -23,9 +22,9 @@ def render_text(
 
     if only_products:
         for p in recipe.products():
-            qty = format_quantity(p.quantity * scale, decimals)
-            comment = f" ({p.comment})" if p.comment else ""
-            lines.append(f"- {p.name}: {qty} {p.unit}{comment}")
+            qty = format_quantity(p.quantity * scale, decimals)  # ty: ignore[unresolved-attribute]
+            comment = f" ({p.comment})" if p.comment else ""  # ty: ignore[unresolved-attribute]
+            lines.append(f"- {p.name}: {qty} {p.unit}{comment}")  # ty: ignore[unresolved-attribute]
         total = format_quantity(recipe.sum_product_quantity() * scale, decimals)
         lines.append("")
         lines.append(f"Итого: {total}")
@@ -40,16 +39,16 @@ def render_text(
     )
     lines.append("")
 
-    step_no = 0
+    product_no = 0
     for bi in recipe.body:
         if bi.kind == "product" and bi.product:
+            product_no += 1
             p = bi.product
             qty = format_quantity(p.quantity * scale, decimals)
             comment = f" ({p.comment})" if p.comment else ""
-            lines.append(f"- {p.name}: {qty} {p.unit}{comment}")
+            lines.append(f"{product_no:2d}. {p.name:26} {qty} {p.unit}{comment}")
         elif bi.kind == "step" and bi.step:
-            step_no += 1
-            lines.append(f"{step_no}. {bi.step.text}")
+            lines.append(f"      {bi.step.text}")
 
     if recipe.closing_text:
         lines.append("")
@@ -67,28 +66,28 @@ def render_html(
 ) -> str:
     scale = _scale_factor(recipe, desired_yield)
     parts: list[str] = [
-        "<html><head><meta charset='utf-8'>"
-        "<style>"
-        "body{font-family:Cambria, serif; font-size:14pt;}"
-        "h1{font-size:20pt;}"
-        ".qty{font-family:Consolas, monospace; font-weight:bold;}"
-        ".unit{font-weight:bold;}"
-        ".step{font-style:italic; margin:4px 0;}"
-        "table{border-collapse:collapse;}"
-        "td{padding:2px 8px;}"
-        "</style></head><body>"
+        "<html><head><meta charset='utf-8'>",
+        "<style>",
+        "body{font-family:Cambria, serif; font-size:14pt;}",
+        "h1{font-size:20pt;}",
+        ".qty{font-family:Consolas, monospace; font-weight:bold;}",
+        ".unit{font-weight:bold;}",
+        ".step{font-style:italic; margin:4px 0;}",
+        "table{border-collapse:collapse;}",
+        "td{padding:2px 8px;}",
+        "</style></head><body>",
     ]
     parts.append(f"<h1>{escape(recipe.name)}</h1>")
 
     if only_products:
         parts.append("<table>")
         for p in recipe.products():
-            qty = format_quantity(p.quantity * scale, decimals)
-            comment = f" <i>({escape(p.comment)})</i>" if p.comment else ""
+            qty = format_quantity(p.quantity * scale, decimals)  # ty: ignore[unresolved-attribute]
+            comment = f" <i>({escape(p.comment)})</i>" if p.comment else ""  # ty: ignore[unresolved-attribute]
             parts.append(
-                f"<tr><td>{escape(p.name)}</td>"
+                f"<tr><td>{escape(p.name)}</td>"  # ty: ignore[unresolved-attribute]
                 f"<td class='qty'>{escape(qty)}</td>"
-                f"<td class='unit'>{escape(p.unit)}</td>"
+                f"<td class='unit'>{escape(p.unit)}</td>"  # ty: ignore[unresolved-attribute]
                 f"<td>{comment}</td></tr>"
             )
         parts.append("</table>")

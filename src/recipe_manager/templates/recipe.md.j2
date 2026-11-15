@@ -1,0 +1,30 @@
+# {{ name|md_escape }}
+
+{% if intro %}
+{{ intro|md_escape }}
+
+{% endif %}
+{% if yield_qty %}
+**Выход:** `{{ yield_qty }}` {{ ('**' ~ (yield_unit|md_escape) ~ '**') if yield_unit else '' }}
+
+{% endif %}
+{% for block in blocks %}
+{% if block.kind == 'products' %}
+| Продукт | Кол-во | Ед. изм. | Комментарий |
+|:--|--:|:--|:--|
+{% for p in block.rows %}
+| {{ p.name|md_cell }} | **`{{ p.qty }}`** | {{ ('**' ~ (p.unit|md_cell) ~ '**') if p.unit else '' }} | {{ p.comment|md_cell }} |
+{% endfor %}
+
+{% else %}
+**{{ block.number }}.** *{{ block.text|md_escape|one_line }}*
+
+{% endif %}
+{% endfor %}
+{% if closing %}
+{{ closing|md_escape }}
+
+{% endif %}
+{% if tags %}
+*Теги:* {{ tags|map('md_escape')|join(', ') }}
+{% endif %}
