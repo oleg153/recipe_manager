@@ -5,12 +5,13 @@ description = "Настольное приложение для управлен
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "pyqt6>=6.6",
+    "pyqt6==6.12.1",
     "openpyxl>=3.1",
-    "pyqt6-sip>=13.12.0",
+    "pyqt6-sip>=13.13.1",
     "qmarkdownwidget>=1.2.1",
     "jinja2>=3.1.6",
-    "pyqt6-webengine>=6.11.0",
+    "markdown-it-py>=4.3.0",
+    "PyQt6-WebEngine>=6.6",
 ]
 
 [project.scripts]

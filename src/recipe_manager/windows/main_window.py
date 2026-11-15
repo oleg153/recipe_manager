@@ -28,7 +28,7 @@ from ..styles import text_font
 from ..utils import recipe_matches_filter, split_filter_words
 from .export_dialog import ExportWindow
 from .recipe_editor import RecipeEditorWindow
-from .recipe_view import RecipeViewWindow
+from .recipe_view import RecipeView
 from .settings_dialog import SettingsWindow
 
 
@@ -77,7 +77,7 @@ class MainWindow(QMainWindow):
         for b in (show_btn, add_btn, edit_btn, delete_btn, export_btn, settings_btn):
             b.setFont(text_font())
 
-        show_btn.clicked.connect(self._show_recipe)
+        show_btn.clicked.connect(self._show_selected)
         add_btn.clicked.connect(self._add_recipe)
         edit_btn.clicked.connect(self._edit_selected)
         delete_btn.clicked.connect(self._delete_selected)
@@ -139,7 +139,7 @@ class MainWindow(QMainWindow):
             return None
         return item.data(Qt.ItemDataRole.UserRole)
 
-    def _show_recipe(self) -> None:
+    def _show_selected(self) -> None:
         recipe_id = self._selected_recipe_id()
         if recipe_id is None:
             QMessageBox.information(
@@ -147,7 +147,7 @@ class MainWindow(QMainWindow):
             )
             return
         recipe = self.db.get_recipe(recipe_id)
-        dlg = RecipeViewWindow(recipe=recipe, parent=self)
+        dlg = RecipeView(recipe=recipe, parent=self)
         dlg.exec()
 
     def _add_recipe(self) -> None:

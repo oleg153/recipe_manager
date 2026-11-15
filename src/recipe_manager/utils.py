@@ -56,4 +56,17 @@ def format_quantity(value: float, decimals: int) -> str:
     """
     if decimals <= 0:
         return f"{round(value):d}"
-    return f"{value:.{decimals}f}"
+    positions = decimals + 4 + 1
+    return f"{value:{positions}.{decimals}f}"
+
+
+def scale_factor(original_sum: float, desired: float) -> float:
+    """Коэффициент пересчёта количеств продуктов под нужный выход.
+
+    original_sum — сумма количеств продуктов в рецепте, desired — желаемое
+    значение этой суммы. При нулевых/отрицательных значениях пересчёт
+    не выполняется (коэффициент 1).
+    """
+    if original_sum <= 0 or desired <= 0:
+        return 1.0
+    return desired / original_sum
