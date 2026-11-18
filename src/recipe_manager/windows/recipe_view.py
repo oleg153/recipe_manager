@@ -18,14 +18,16 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
-from ..markdown_view import original_yield_total, render_recipe_markdown
+from ..markdown_view import render_recipe_markdown
 from ..models import Recipe
 from ..settings import get_qty_decimals, get_yield_decimals
 from ..styles import number_font, text_font
+from ..utils import plural_ru
 from ..widgets.markdown_label import RecipeMarkdownLabel
 
 
@@ -42,26 +44,42 @@ class RecipeView(QDialog):
         self.scroll.setWidgetResizable(True)
         self.scroll.setWidget(self.label)
 
-        total = original_yield_total(recipe)
+        total = recipe.portions * recipe.yield_qty  # original_yield_total(recipe)
+        self.portions_spin = QSpinBox()
+        self.portions_spin.setRange(1, 1_000_000)
+        self.portions_spin.setValue(recipe.portions)
+        self.portions_spin.setFont(number_font())
+        self.portions_spin.valueChanged.connect(self._render)
+
         self.yield_spin = QDoubleSpinBox()
         self.yield_spin.setFont(number_font())
         self.yield_spin.setDecimals(3)
         self.yield_spin.setRange(0.001, 10_000_000.0)
-        self.yield_spin.setValue(total if total > 0 else 1.0)
+        self.yield_spin.setValue(recipe.yield_qty)  # total if total > 0 else 1.0)
+
         # Без продуктов пересчитывать нечего.
-        self.yield_spin.setEnabled(total > 0)
+        # self.yield_spin.setEnabled(total > 0)
         self.yield_spin.valueChanged.connect(self._render)
 
-        yield_label = QLabel("Нужный выход (сумма продуктов):")
-        yield_label.setFont(text_font())
+        yield_label0 = QLabel("Нужный выход:")
+        self.yield_label_portions = QLabel(
+            plural_ru(recipe.portions, ("порция", "порции", "порций")) + " по"
+        )
+        yield_label2 = QLabel(recipe.yield_unit)
+        yield_label0.setFont(text_font())
+        self.yield_label_portions.setFont(text_font())
+        yield_label2.setFont(text_font())
 
         self.save_btn = QPushButton("Сохранить")
         self.save_btn.setFont(text_font())
         self.save_btn.clicked.connect(self._on_save_clicked)
 
         bottom = QHBoxLayout()
-        bottom.addWidget(yield_label)
+        bottom.addWidget(yield_label0)
+        bottom.addWidget(self.portions_spin)
+        bottom.addWidget(self.yield_label_portions)
         bottom.addWidget(self.yield_spin)
+        bottom.addWidget(yield_label2)
         bottom.addStretch(1)
         bottom.addWidget(self.save_btn)
 
@@ -73,9 +91,10 @@ class RecipeView(QDialog):
 
     # ------------------------------------------------------------------
     def markdown(self) -> str:
-        """Markdown-текст документа для текущего значения поля «выход»."""
+        """Markdown-текст документа для текущего значения полей «порций» и «выход»."""
         return render_recipe_markdown(
             self.recipe,
+            self.portions_spin.value(),
             self.yield_spin.value(),
             get_qty_decimals(),
             get_yield_decimals(),
@@ -85,6 +104,10 @@ class RecipeView(QDialog):
         bar = self.scroll.verticalScrollBar()  # ty: ignore[unresolved-attribute]
         position = bar.value()  # ty: ignore[unresolved-attribute]
         self.label.setMarkdown(self.markdown())
+        self.yield_label_portions.setText(
+            plural_ru(self.portions_spin.value(), ("порция", "порции", "порций"))
+            + " по"
+        )
         # Размер метки пересчитывается после возврата в цикл событий.
         QTimer.singleShot(0, lambda: bar.setValue(position))  # ty: ignore[unresolved-attribute]
 

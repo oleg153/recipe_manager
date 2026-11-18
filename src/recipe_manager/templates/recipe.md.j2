@@ -1,6 +1,6 @@
-<p><strong><big>{{ name|md_escape }}</big></strong></p>
+<p><strong><h1>{{ name|md_escape }}</big></h1></p>
 <p>
-Выход <code><strong>1</strong></code> порций
+Выход <code><strong>{{ portions }}</strong></code> {{ portions_label }}
 {% if yield_qty %}
 по <strong><code>{{ yield_qty }}</code> {{ (yield_unit|md_escape) if yield_unit else '' }}</strong>
 {% endif %}

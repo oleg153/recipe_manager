@@ -70,3 +70,19 @@ def scale_factor(original_sum: float, desired: float) -> float:
     if original_sum <= 0 or desired <= 0:
         return 1.0
     return desired / original_sum
+
+
+def plural_ru(n: int, forms: tuple[str, str, str]) -> str:
+    """
+    forms = (форма_для_1, форма_для_2_4, форма_для_5_0)
+    Пример: ('порция', 'порции', 'порций')
+    """
+    n = abs(n)
+    if n % 100 in (11, 12, 13, 14):
+        return forms[2]
+    last = n % 10
+    if last == 1:
+        return forms[0]
+    if last in (2, 3, 4):
+        return forms[1]
+    return forms[2]

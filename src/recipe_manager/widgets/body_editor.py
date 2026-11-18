@@ -11,13 +11,15 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QModelIndex, Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
     QHeaderView,
     QPushButton,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -39,6 +41,7 @@ class BodyEditor(QWidget):
         super().__init__(parent)
         self._items: list[BodyItem] = []
         self._image_loader = image_loader
+        self._row_delegates = []
 
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(
@@ -240,8 +243,8 @@ class BodyEditor(QWidget):
 
     def _fill_step_row(self, row: int, step: StepItem) -> None:
         # Пустая ячейка в колонке названий, чтобы текст шага начинался правее неё.
-        blank = QTableWidgetItem("")
-        self.table.setItem(row, COL_NAME, blank)
+        # blank = QTableWidgetItem("")
+        # self.table.setItem(row, COL_NAME, blank)
 
         marker = "📷 " if step.has_photo else ""
         step_item = QTableWidgetItem(f"{marker}{step.text}")
@@ -252,5 +255,37 @@ class BodyEditor(QWidget):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
         step_item.setForeground(QColor("#5bfce2"))
-        self.table.setItem(row, COL_QTY, step_item)
-        self.table.setSpan(row, COL_QTY, 1, 3)
+        self.table.setItem(row, COL_NAME, step_item)
+        self.table.setSpan(row, COL_NAME, 1, 4)
+        delegate = RecipeStepRowDelegate(parent=self.table, padding=40)
+        self.table.setItemDelegateForRow(row, delegate)
+        # Сохраняем ссылку на делегат в атрибуте, чтобы он не был
+        # собран GC (на случай, если parent не удержит его)
+        self._row_delegates.append(delegate)
+
+
+class RecipeStepRowDelegate(QStyledItemDelegate):
+    """
+    Делегат, который добавляет левый отступ к ячейкам.
+    Применяется через setItemDelegateForRow() — поэтому действует
+    только на ту строку, для которой был установлен.
+    """
+
+    def __init__(self, padding: int = 20, parent=None):
+        super().__init__(parent)
+        self.padding = padding
+
+    def paint(self, painter, option, index: QModelIndex):
+        # Копируем опцию, чтобы не мутировать переданный объект
+        opt = QStyleOptionViewItem(option)
+        # Сдвигаем левую границу прямоугольника отрисовки вправо
+        # adjust(left, top, right, bottom)
+        opt.rect.adjust(self.padding, 0, 0, 0)
+        # Рисуем стандартным способом, но уже в новом прямоугольнике
+        super().paint(painter, opt, index)
+
+    def sizeHint(self, option, index):
+        # Учитываем отступ в рекомендуемом размере, чтобы текст не обрезался
+        size = super().sizeHint(option, index)
+        size.setWidth(size.width() + self.padding)
+        return size

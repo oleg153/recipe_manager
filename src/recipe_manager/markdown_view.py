@@ -11,7 +11,7 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from .models import Recipe
-from .utils import format_quantity, scale_factor
+from .utils import format_quantity, plural_ru
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 TEMPLATE_NAME = "recipe.md.j2"
@@ -58,9 +58,13 @@ def original_yield_total(recipe: Recipe) -> float:
 
 
 def build_context(
-    recipe: Recipe, desired_yield: float, qty_decimals: int, yield_decimals: int
+    recipe: Recipe,
+    desired_portions: int,
+    desired_yield: float,
+    qty_decimals: int,
+    yield_decimals: int,
 ) -> dict[str, Any]:
-    factor = scale_factor(recipe.sum_product_quantity(), desired_yield)
+    factor = (desired_portions * desired_yield) / (recipe.portions * recipe.yield_qty)
 
     blocks: list[dict[str, Any]] = []
     step_no = 0
@@ -86,10 +90,10 @@ def build_context(
         "name": recipe.name,
         "intro": recipe.intro,
         # Выход рецепта масштабируется тем же коэффициентом, что и продукты.
+        "portions": desired_portions,
+        "portions_label": plural_ru(desired_portions, ("порция", "порции", "порций")),
         "yield_qty": (
-            format_quantity(recipe.yield_qty * factor, yield_decimals)
-            if recipe.yield_qty
-            else ""
+            format_quantity(desired_yield, yield_decimals) if recipe.yield_qty else ""
         ),
         "yield_unit": recipe.yield_unit,
         "blocks": blocks,
@@ -99,9 +103,15 @@ def build_context(
 
 
 def render_recipe_markdown(
-    recipe: Recipe, desired_yield: float, qty_decimals: int, yield_decimals: int
+    recipe: Recipe,
+    desired_portions: int,
+    desired_yield: float,
+    qty_decimals: int,
+    yield_decimals: int,
 ) -> str:
     template = _ENV.get_template(TEMPLATE_NAME)
     return template.render(
-        build_context(recipe, desired_yield, qty_decimals, yield_decimals)
+        build_context(
+            recipe, desired_portions, desired_yield, qty_decimals, yield_decimals
+        )
     )

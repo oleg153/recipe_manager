@@ -65,7 +65,7 @@ class MainWindow(QMainWindow):
         # --- Список рецептов ---
         self.list_widget = QListWidget()
         self.list_widget.setFont(text_font())
-        self.list_widget.itemDoubleClicked.connect(self._edit_selected)
+        self.list_widget.itemDoubleClicked.connect(self._show_selected)
 
         # --- Кнопки ---
         show_btn = QPushButton("Показать")

@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QApplication
 
 TEXT_FAMILY = "Cambria"
 NUMBER_FAMILY = "Consolas"
-SCALE = 1.2
+SCALE = 1.5
 
 
 _base_size: float | None = None

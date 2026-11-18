@@ -21,7 +21,7 @@ A1 пропускается с предупреждением.
 Импорт запускается из командной строки:
 
     recipe-import БАЗА.db рецепты.xlsx ещё_рецепты.xlsx папка_с_рецептами/
-    recipe-import БАЗА.db папка_с_рецептами/ --tags "импорт,excel"
+    recipe-import БАЗА.db папка_с_рецептами/ --tags "импорт, excel"
     recipe-import БАЗА.db рецепты.xlsx --overwrite
     recipe-import БАЗА.db рецепты.xlsx --dry-run
 """
@@ -72,7 +72,7 @@ def _cell_float(value: Any) -> float | None:
 
 
 def _cell_int(value: Any) -> int | None:
-    if isinstance(value, (int)):
+    if isinstance(value, int):
         return int(value)
     return None
 
@@ -153,7 +153,7 @@ def parse_worksheet(ws: Worksheet, source: str) -> Recipe:
                 raise RecipeParseError(
                     f"{source}: лист «{ws.title}», строка {row}: "
                     f"не удалось прочитать количество продукта «{name}» "
-                    f"(значение: {qty_raw!r})"
+                    f'(значение: "{qty_raw}")'
                 )
             recipe.body.append(
                 BodyItem.of_product(
