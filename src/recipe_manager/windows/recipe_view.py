@@ -4,7 +4,8 @@
 (через подкласс RecipeMarkdownLabel), помещённым в QScrollArea.
 """
 
-# todo Нужно задавать порции и выход каждой
+# todo Добавить галку "Показывать только продукты"
+# todo по кнопке "сохранить" сохранять текст (или сделать выбор по типу файла txt, md или html
 
 from __future__ import annotations
 
@@ -23,9 +24,9 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ..markdown_view import render_recipe_markdown
+from ..docs_generator import render_recipe_md
 from ..models import Recipe
-from ..settings import get_qty_decimals, get_yield_decimals
+from ..settings import get_portions_decimals, get_yield_decimals
 from ..styles import number_font, text_font
 from ..utils import plural_ru
 from ..widgets.markdown_label import RecipeMarkdownLabel
@@ -44,7 +45,6 @@ class RecipeView(QDialog):
         self.scroll.setWidgetResizable(True)
         self.scroll.setWidget(self.label)
 
-        total = recipe.portions * recipe.yield_qty  # original_yield_total(recipe)
         self.portions_spin = QSpinBox()
         self.portions_spin.setRange(1, 1_000_000)
         self.portions_spin.setValue(recipe.portions)
@@ -81,6 +81,8 @@ class RecipeView(QDialog):
         bottom.addWidget(self.yield_spin)
         bottom.addWidget(yield_label2)
         bottom.addStretch(1)
+        bottom.addWidget(QLabel(f" №{recipe.id}"))
+        bottom.addStretch(1)
         bottom.addWidget(self.save_btn)
 
         layout = QVBoxLayout(self)
@@ -92,11 +94,11 @@ class RecipeView(QDialog):
     # ------------------------------------------------------------------
     def markdown(self) -> str:
         """Markdown-текст документа для текущего значения полей «порций» и «выход»."""
-        return render_recipe_markdown(
+        return render_recipe_md(
             self.recipe,
             self.portions_spin.value(),
             self.yield_spin.value(),
-            get_qty_decimals(),
+            get_portions_decimals(),
             get_yield_decimals(),
         )
 

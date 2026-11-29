@@ -1,5 +1,5 @@
-"""Генерация markdown-документа рецепта по шаблону Jinja2."""
-# todo Наверное надо переименовать файл во что-то вроде "markdown_gen"
+"""Генерация документа рецепта по шаблону Jinja2."""
+# todo Наверное надо переименовать файл во что-то вроде "docs_generator"
 # todo Учесть количество порций
 
 from __future__ import annotations
@@ -14,7 +14,9 @@ from .models import Recipe
 from .utils import format_quantity, plural_ru
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
-TEMPLATE_NAME = "recipe.md.j2"
+TEMPLATE_TXT_NAME = "recipe.txt.j2"
+TEMPLATE_MD_NAME = "recipe.md.j2"
+TEMPLATE_HTML_NAME = "recipe.html.j2"
 
 # Символы, имеющие специальное значение в markdown. Тексты рецепта в БД —
 # обычный текст, поэтому они экранируются, чтобы отображаться буквально.
@@ -37,10 +39,10 @@ def one_line(value: Any) -> str:
 def _make_environment() -> Environment:
     env = Environment(
         loader=FileSystemLoader(str(TEMPLATES_DIR)),
-        autoescape=False,  # вывод — markdown, не HTML
+        autoescape=False,
         trim_blocks=True,
         lstrip_blocks=True,
-        keep_trailing_newline=True,
+        keep_trailing_newline=False,
         undefined=StrictUndefined,
     )
     env.filters["md_escape"] = md_escape
@@ -52,16 +54,11 @@ def _make_environment() -> Environment:
 _ENV = _make_environment()
 
 
-def original_yield_total(recipe: Recipe) -> float:
-    """Сумма количеств продуктов — начальное значение поля «нужный выход»."""
-    return recipe.sum_product_quantity()
-
-
 def build_context(
     recipe: Recipe,
     desired_portions: int,
     desired_yield: float,
-    qty_decimals: int,
+    portions_decimals: int,
     yield_decimals: int,
 ) -> dict[str, Any]:
     factor = (desired_portions * desired_yield) / (recipe.portions * recipe.yield_qty)
@@ -73,7 +70,7 @@ def build_context(
             p = bi.product
             row = {
                 "name": p.name,
-                "qty": format_quantity(p.quantity * factor, qty_decimals),
+                "qty": format_quantity(p.quantity * factor, yield_decimals),
                 "unit": p.unit,
                 "comment": p.comment,
             }
@@ -88,9 +85,10 @@ def build_context(
 
     return {
         "name": recipe.name,
+        "name_underline": "=" * len(recipe.name),
         "intro": recipe.intro,
         # Выход рецепта масштабируется тем же коэффициентом, что и продукты.
-        "portions": desired_portions,
+        "portions": format_quantity(desired_portions, portions_decimals),
         "portions_label": plural_ru(desired_portions, ("порция", "порции", "порций")),
         "yield_qty": (
             format_quantity(desired_yield, yield_decimals) if recipe.yield_qty else ""
@@ -99,19 +97,37 @@ def build_context(
         "blocks": blocks,
         "closing": recipe.closing_text,
         "tags": recipe.tags,
+        "product_col_width": max(
+            len(b.product.name) for b in recipe.body if b.kind == "product"
+        ),
     }
 
 
-def render_recipe_markdown(
+def render_recipe_md(
     recipe: Recipe,
     desired_portions: int,
     desired_yield: float,
-    qty_decimals: int,
+    portions_decimals: int,
     yield_decimals: int,
 ) -> str:
-    template = _ENV.get_template(TEMPLATE_NAME)
+    template = _ENV.get_template(TEMPLATE_MD_NAME)
     return template.render(
         build_context(
-            recipe, desired_portions, desired_yield, qty_decimals, yield_decimals
+            recipe, desired_portions, desired_yield, portions_decimals, yield_decimals
+        )
+    )
+
+
+def render_recipe_txt(
+    recipe: Recipe,
+    desired_portions: int,
+    desired_yield: float,
+    portions_decimals: int,
+    yield_decimals: int,
+) -> str:
+    template = _ENV.get_template(TEMPLATE_TXT_NAME)
+    return template.render(
+        build_context(
+            recipe, desired_portions, desired_yield, portions_decimals, yield_decimals
         )
     )

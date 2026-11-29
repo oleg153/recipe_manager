@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
 
 from ..export import render_html, render_text
 from ..models import Recipe
-from ..settings import get_qty_decimals
+from ..settings import get_portions_decimals
 from ..styles import number_font, text_font
 
 FORMAT_TEXT = "Текст"
@@ -50,8 +50,8 @@ class ExportWindow(QDialog):
         buttons = QDialogButtonBox()
         export_btn = buttons.addButton("Экспорт", QDialogButtonBox.ButtonRole.AcceptRole)
         cancel_btn = buttons.addButton("Отмена", QDialogButtonBox.ButtonRole.RejectRole)
-        export_btn.clicked.connect(self._do_export)
-        cancel_btn.clicked.connect(self.reject)
+        export_btn.clicked.connect(self._do_export)  # ty: ignore[unresolved-attribute]
+        cancel_btn.clicked.connect(self.reject)  # ty: ignore[unresolved-attribute]
 
         layout = QVBoxLayout(self)
         layout.addLayout(form)
@@ -61,10 +61,10 @@ class ExportWindow(QDialog):
         fmt = self.format_combo.currentText()
         only_products = self.only_products_check.isChecked()
         desired_yield = self.yield_spin.value()
-        decimals = get_qty_decimals()
+        decimals = get_portions_decimals()
 
         if fmt == FORMAT_TEXT:
-            content = render_text(self.recipe, desired_yield, only_products, decimals)
+            content = render_text(self.recipe, desired_yield, self.recipe.portions, only_products, decimals)
             ext = "txt"
             file_filter = "Текстовые файлы (*.txt)"
         else:

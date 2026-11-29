@@ -14,9 +14,9 @@ from PyQt6.QtWidgets import (
 
 from ..db import Database
 from ..settings import (
-    get_qty_decimals,
+    get_portions_decimals,
     get_yield_decimals,
-    set_qty_decimals,
+    set_portions_decimals,
     set_yield_decimals,
 )
 from ..styles import text_font
@@ -37,7 +37,7 @@ class SettingsWindow(QDialog):
         self.qty_decimals_spin = QSpinBox()
         self.qty_decimals_spin.setFont(text_font())
         self.qty_decimals_spin.setRange(0, 6)
-        self.qty_decimals_spin.setValue(get_qty_decimals())
+        self.qty_decimals_spin.setValue(get_portions_decimals())
 
         form = QFormLayout()
         form.addRow("Знаков после запятой для выхода рецепта:", self.yield_decimals_spin)
@@ -60,8 +60,8 @@ class SettingsWindow(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("ОК")
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Отмена")
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("ОК")  # ty: ignore[unresolved-attribute]
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Отмена")  # ty: ignore[unresolved-attribute]
         buttons.accepted.connect(self._on_accept)
         buttons.rejected.connect(self.reject)
 
@@ -80,5 +80,5 @@ class SettingsWindow(QDialog):
 
     def _on_accept(self) -> None:
         set_yield_decimals(self.yield_decimals_spin.value())
-        set_qty_decimals(self.qty_decimals_spin.value())
+        set_portions_decimals(self.qty_decimals_spin.value())
         self.accept()

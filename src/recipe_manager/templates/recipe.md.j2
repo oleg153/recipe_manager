@@ -1,4 +1,4 @@
-<p><strong><h1>{{ name|md_escape }}</big></h1></p>
+<h1>{{ name|md_escape }}</h1>
 <p>
 Выход <code><strong>{{ portions }}</strong></code> {{ portions_label }}
 {% if yield_qty %}
@@ -21,10 +21,10 @@
 
 <table border="0" cellspacing="0" cellpadding="5">
   <tr>
-    <th style="border-top: 1px solid black; border-bottom: 1px solid black;" align="left"><small>Продукт</small></th>
-    <th style="border-top: 1px solid black; border-bottom: 1px solid black;" align="right"><small>Кол-во</small></th>
-    <th style="border-top: 1px solid black; border-bottom: 1px solid black;" align="left"><small>Ед. изм.</small></th>
-    <th style="border-top: 1px solid black; border-bottom: 1px solid black;" align="left"><small>Комментарий</small></th>
+    <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: left"><small>Продукт</small></th>
+    <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: right"><small>Кол-во</small></th>
+    <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: left"><small>Ед. изм.</small></th>
+    <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: left"><small>Комментарий</small></th>
   </tr>
 
 {% for block in blocks %}

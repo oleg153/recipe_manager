@@ -4,9 +4,10 @@
 
 * Строка 1 ячейка A — название рецепта.
 * Строка 2 ячейка A, B — "теги:" и список тегов через запятую или пробел.
-* Строка 3 ячейка A, B — "порций:" и целое.
-* Строка 4 ячейка A, B, C — "выход:", число (float) и ед.изм.
-* Строка 5 ячейка A, B — "вступление:" и вступление.
+* Строка 3 ячейка A, B — "фото:" и имена файлов, разделенные запятой.
+* Строка 4 ячейка A, B — "порций:" и целое.
+* Строка 5 ячейка A, B, C — "выход:", число (float) и ед.изм.
+* Строка 6 ячейка A, B — "вступление:" и вступление.
 * Начиная со строки 6 идут вперемешку строки продуктов и строки шагов:
     - строка продукта: колонка C — название, колонка D — количество,
       колонка E — единица измерения, F - комментарий к продукту;
@@ -41,7 +42,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from .db import Database
 from .models import BodyItem, ProductItem, Recipe, StepItem
 
-FIRST_BODY_ROW = 6
+FIRST_BODY_ROW = 7
 COL_STEP_TEXT = 2  # B
 COL_PRODUCT_NAME = 3  # C
 COL_QUANTITY = 4  # D
@@ -88,7 +89,7 @@ def _get_meta_cell(
     return ws.cell(row=row, column=col + 1).value
 
 
-def parse_worksheet(ws: Worksheet, source: str) -> Recipe:
+def parse_worksheet(ws: Worksheet, source: str, photos_dir: Path) -> Recipe:
     """Разбирает один лист Excel в объект Recipe."""
     col = 1
     row = 1
@@ -103,7 +104,20 @@ def parse_worksheet(ws: Worksheet, source: str) -> Recipe:
     tags = _cell_str(tags_raw).replace(",", " ").split()
 
     row += 1
-    portions_raw = _get_meta_cell(ws, source, 3, 1, "порций:")
+    photos_raw = _get_meta_cell(ws, source, row, 1, "фото:")
+    photos = [
+        photos_dir / photo.strip()
+        for photo in _cell_str(photos_raw).split(";")
+        if photo.strip()
+    ]
+    for photo in photos:
+        if not photo.is_file():
+            raise RecipeParseError(
+                f"{source}: лист «{ws.title}» — ячейка {get_column_letter(col + 1)}{row} файл {photo} не существует, пропущен"
+            )
+
+    row += 1
+    portions_raw = _get_meta_cell(ws, source, row, 1, "порций:")
     portions = _cell_int(portions_raw)
     if not portions:
         raise RecipeParseError(
@@ -172,7 +186,7 @@ def parse_worksheet(ws: Worksheet, source: str) -> Recipe:
     return recipe
 
 
-def parse_workbook(path: Path) -> list[Recipe]:
+def parse_workbook(path: Path, photos_dir: Path) -> list[Recipe]:
     """Возвращает список рецептов — по одному на каждый подходящий лист книги.
 
     Листы, которые не удалось разобрать (нет заголовка, нет ни одной строки
@@ -184,7 +198,9 @@ def parse_workbook(path: Path) -> list[Recipe]:
     try:
         for ws in wb.worksheets:
             try:
-                recipes.append(parse_worksheet(ws, source=str(path)))
+                recipes.append(
+                    parse_worksheet(ws, source=str(path), photos_dir=photos_dir)
+                )
             except RecipeParseError as exc:
                 print(f"  [пропущено] {exc}", file=sys.stderr)
     finally:
@@ -227,6 +243,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help="Один или несколько файлов .xlsx и/или папок с ними (папки сканируются рекурсивно).",
     )
     parser.add_argument(
+        "--photos",
+        nargs="?",
+        const=".",  # значение, если флаг указан без аргумента
+        default=".",  # значение, если флаг не указан вовсе
+        help="Путь к папке с фотографиями (по умолчанию текущая директория).",
+    )
+    parser.add_argument(
         "--tags",
         default="",
         metavar="ТЕГ1,ТЕГ2",
@@ -259,6 +282,14 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry_run:
         db = Database(args.db_path)
 
+    if not args.photos:
+        print("Не указана папка с фотографиями.", file=sys.stderr)
+        return 1
+    photos_dir = Path(args.photos).resolve()
+    if not photos_dir.is_dir():
+        print(f"Папка не найдена: {photos_dir}", file=sys.stderr)
+        return 1
+
     imported = 0
     skipped = 0
     failed = 0
@@ -266,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     for path in files:
         print(f"Файл: {path}")
         try:
-            recipes = parse_workbook(path)
+            recipes = parse_workbook(path, photos_dir)
         except Exception as exc:  # noqa: BLE001 - файл целиком не читается, файл пропускаем
             print(f"  [ошибка чтения файла] {exc}", file=sys.stderr)
             failed += 1

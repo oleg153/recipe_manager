@@ -1,0 +1,56 @@
+<h1>{{ name|md_escape }}</h1>
+<p>
+    Выход <code><strong>{{ portions }}</strong></code> {{ portions_label }}
+    {% if yield_qty %}
+        по <strong><code>{{ yield_qty }}</code> {{ (yield_unit|md_escape) if yield_unit else '' }}</strong>
+    {% endif %}
+</p>
+
+{% if tags %}
+    <p>
+        Теги: {{ tags|map('md_escape')|join(', ') }}
+    </p>
+{% endif %}
+
+{% if intro %}
+    <p>
+        {{ intro|md_escape }}
+    </p>
+{% endif %}
+<br>
+
+<table border="0" cellspacing="0" cellpadding="5">
+    <tr>
+        <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: left"><small>Продукт</small>
+        </th>
+        <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: right"><small>Кол-во</small>
+        </th>
+        <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: left"><small>Ед.
+            изм.</small></th>
+        <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: left">
+            <small>Комментарий</small></th>
+    </tr>
+
+    {% for block in blocks %}
+        {% if block.kind == 'products' %}
+            {% for p in block.rows %}
+                <tr>
+                    <td><strong>{{ p.name|md_escape }}</strong></td>
+                    <td align="right"><code><strong>{{ p.qty }}</strong></code></td>
+                    <td>{{ ('<strong>' ~ (p.unit|md_cell) ~ '</strong>') if p.unit else '' }}</td>
+                    <td><strong>{{ p.comment|md_escape }}</strong></td>
+                </tr>
+            {% endfor %}
+
+        {% else %}
+            <tr>
+                <td colspan="4" align="left">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<em>{{ block.text|md_escape|one_line }}</em>
+                </td>
+            </tr>
+
+        {% endif %}
+    {% endfor %}
+</table>
+{% if closing %}
+    {{ closing|md_escape }}
+{% endif %}

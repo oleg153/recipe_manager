@@ -27,7 +27,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ..models import BodyItem, ProductItem, StepItem
-from ..settings import get_qty_decimals
+from ..settings import get_portions_decimals
 from ..styles import number_font, text_font
 from ..utils import format_quantity
 from .item_dialogs import ProductDialog, StepDialog
@@ -194,7 +194,7 @@ class BodyEditor(QWidget):
     def _refresh(
         self, select_row: int | None = None, select_last: bool = False
     ) -> None:
-        decimals = get_qty_decimals()
+        decimals = get_portions_decimals()
         self.table.clearSpans()
         self.table.setRowCount(len(self._items))
 

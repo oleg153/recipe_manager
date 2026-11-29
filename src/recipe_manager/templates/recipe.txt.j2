@@ -1,0 +1,22 @@
+{{ name }}
+{{ name_underline }}
+
+{% if tags %}
+Теги: {{ tags|join(', ') }}
+{% endif %}
+Выход: {{ portions }} {{ portions_label }} {% if yield_qty %} по {{ yield_qty }} {{ (yield_unit) if yield_unit else '' }} {% endif %}
+
+
+{% if intro %} {{ intro }} {% endif %}
+{% for block in blocks %}
+    {% if block.kind == 'products' %}
+        {% for p in block.rows %}
+{{ '%-*s'|format(product_col_width, p.name) }} {{ p.qty }} {{p.unit}} {{ p.comment }}
+        {% endfor %}
+    {% else %}
+    {{ block.text }}
+    {% endif %}
+{% endfor %}
+{% if closing %}
+{{ closing }}
+{% endif %}

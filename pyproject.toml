@@ -17,6 +17,7 @@ dependencies = [
 [project.scripts]
 recipe-manager = "recipe_manager.main:main"
 recipe-import = "recipe_manager.importer:main"
+recipe-export = "recipe_manager.exporter:main"
 
 [build-system]
 requires = ["hatchling"]

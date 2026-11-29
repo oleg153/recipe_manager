@@ -1,6 +1,9 @@
 """Формирование текстового/HTML представления рецепта для экспорта."""
+
+# deprecated
+# !!!Это все устарело!!!
 # todo Учесть количество порций, и в диалоге, где вводим потребное количество, и в расчете строк
-# todo перевести генерауию текста и html на jinja
+# todo перевести генерацию текста и html на jinja
 
 from __future__ import annotations
 
@@ -15,9 +18,13 @@ def _scale_factor(recipe: Recipe, desired_yield: float) -> float:
 
 
 def render_text(
-    recipe: Recipe, desired_yield: float, only_products: bool, decimals: int
+    recipe: Recipe,
+    desired_yield: float,
+    desired_portions: int,
+    only_products: bool,
+    decimals: int,
 ) -> str:
-    scale = _scale_factor(recipe, desired_yield)
+    scale = recipe.portions * recipe.yield_qty / desired_portions / desired_yield
     lines: list[str] = [recipe.name, "=" * len(recipe.name), ""]
 
     if only_products:

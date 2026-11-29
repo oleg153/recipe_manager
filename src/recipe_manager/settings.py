@@ -38,9 +38,9 @@ def set_yield_decimals(value: int) -> None:
     get_settings().setValue("format/yield_decimals", int(value))
 
 
-def get_qty_decimals() -> int:
-    return int(get_settings().value("format/qty_decimals", DEFAULT_QTY_DECIMALS, type=int))
+def get_portions_decimals() -> int:
+    return int(get_settings().value("format/portions_decimals", DEFAULT_QTY_DECIMALS, type=int))
 
 
-def set_qty_decimals(value: int) -> None:
-    get_settings().setValue("format/qty_decimals", int(value))
+def set_portions_decimals(value: int) -> None:
+    get_settings().setValue("format/portions_decimals", int(value))
