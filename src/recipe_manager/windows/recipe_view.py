@@ -100,6 +100,7 @@ class RecipeView(QDialog):
             self.yield_spin.value(),
             get_portions_decimals(),
             get_yield_decimals(),
+            False,
         )
 
     def _render(self, *_args) -> None:
@@ -117,6 +118,7 @@ class RecipeView(QDialog):
     def save_to(self, path: str) -> None:
         """Записывает markdown-документ в файл (UTF-8)."""
         with open(path, "w", encoding="utf-8", newline="\n") as f:
+            # todo replace to docs_generator.render_recipe_.. in according to file extension
             f.write(self.markdown())
 
     def _on_save_clicked(self) -> None:
@@ -124,7 +126,7 @@ class RecipeView(QDialog):
             self,
             "Сохранить документ",
             f"{self.recipe.name}.md",
-            "Markdown (*.md);;Все файлы (*.*)",
+            "Text (*.txt);Markdown (*.md);HTML (*.html);;Все файлы (*.*)",
         )
         if not path:
             return

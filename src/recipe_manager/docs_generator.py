@@ -1,17 +1,16 @@
 """Генерация документа рецепта по шаблону Jinja2."""
-# todo Наверное надо переименовать файл во что-то вроде "docs_generator"
-# todo Учесть количество порций
 
 from __future__ import annotations
 
 import re
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from .models import Recipe
-from .utils import format_quantity, plural_ru
+from .utils import format_quantity, plural_ru, wrap_lines
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 TEMPLATE_TXT_NAME = "recipe.txt.j2"
@@ -60,6 +59,7 @@ def build_context(
     desired_yield: float,
     portions_decimals: int,
     yield_decimals: int,
+    no_steps: bool,
 ) -> dict[str, Any]:
     factor = (desired_portions * desired_yield) / (recipe.portions * recipe.yield_qty)
 
@@ -79,9 +79,10 @@ def build_context(
                 blocks[-1]["rows"].append(row)
             else:
                 blocks.append({"kind": "products", "rows": [row]})
-        elif bi.kind == "step" and bi.step:
+        elif bi.kind == "step" and bi.step and not no_steps:
             step_no += 1
-            blocks.append({"kind": "step", "number": step_no, "text": bi.step.text})
+            # blocks.append({"kind": "step", "number": step_no, "text": bi.step.text})
+            blocks.append({"kind": "step", "text": bi.step.text})
 
     return {
         "name": recipe.name,
@@ -98,7 +99,9 @@ def build_context(
         "closing": recipe.closing_text,
         "tags": recipe.tags,
         "product_col_width": max(
-            len(b.product.name) for b in recipe.body if b.kind == "product"
+            len(b.product.name)  # ty: ignore[unresolved-attribute]
+            for b in recipe.body
+            if b.kind == "product"
         ),
     }
 
@@ -109,13 +112,30 @@ def render_recipe_md(
     desired_yield: float,
     portions_decimals: int,
     yield_decimals: int,
+    no_steps: bool,
 ) -> str:
     template = _ENV.get_template(TEMPLATE_MD_NAME)
     return template.render(
         build_context(
-            recipe, desired_portions, desired_yield, portions_decimals, yield_decimals
+            recipe,
+            desired_portions,
+            desired_yield,
+            portions_decimals,
+            yield_decimals,
+            no_steps,
         )
     )
+
+
+def _reformat_steps(context: dict[str, Any]):
+    result = []
+    for is_step, group in groupby(context["blocks"], key=lambda x: x["kind"] == "step"):
+        if is_step:
+            wrapped = wrap_lines([step["text"] for step in group], 40)
+            result.extend([{"kind": "step", "text": l} for l in wrapped])
+        else:
+            result.extend(group)
+    context["blocks"] = result
 
 
 def render_recipe_txt(
@@ -124,10 +144,17 @@ def render_recipe_txt(
     desired_yield: float,
     portions_decimals: int,
     yield_decimals: int,
+    no_steps: bool,
 ) -> str:
     template = _ENV.get_template(TEMPLATE_TXT_NAME)
-    return template.render(
-        build_context(
-            recipe, desired_portions, desired_yield, portions_decimals, yield_decimals
-        )
+    context = build_context(
+        recipe,
+        desired_portions,
+        desired_yield,
+        portions_decimals,
+        yield_decimals,
+        no_steps,
     )
+    _reformat_steps(context)
+
+    return template.render(context)

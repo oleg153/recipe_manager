@@ -86,3 +86,62 @@ def plural_ru(n: int, forms: tuple[str, str, str]) -> str:
     if last in (2, 3, 4):
         return forms[1]
     return forms[2]
+
+
+def wrap_lines(lines: list[str], width: int) -> list[str]:
+    """
+    Разбивает входные строки на слова и переупаковывает их в строки
+    длиной не более `width` символов.
+
+    :param lines: исходные строки
+    :param width: максимальная ширина строки (в символах)
+    :return: список строк, каждая длиной <= width
+    """
+    if width <= 0:
+        raise ValueError("width должен быть положительным целым числом")
+
+    # 1) Разбиваем все входные строки на слова
+    words: list[str] = []
+    for line in lines:
+        words.extend(line.split())
+
+    # 2) Собираем из слов строки длиной не более width
+    result: list[str] = []
+    current: list[str] = []
+    current_len = 0
+
+    for word in words:
+        # Если слово само по себе длиннее width — режем его принудительно
+        if len(word) > width:
+            # Сначала «сбросим» накопленное
+            if current:
+                result.append(" ".join(current))
+                current, current_len = [], 0
+
+            # Разбиваем длинное слово на куски по width
+            for i in range(0, len(word), width):
+                chunk = word[i : i + width]
+                # последний кусок может быть короче — оставим его как
+                # начало новой строки, чтобы можно было «приклеить» следующее слово
+                if len(chunk) == width:
+                    result.append(chunk)
+                else:
+                    current = [chunk]
+                    current_len = len(chunk)
+            continue
+
+        # Обычное слово: пробуем добавить в текущую строку
+        # +1 — на пробел-разделитель
+        add_len = len(word) + (1 if current else 0)
+        if current_len + add_len <= width:
+            current.append(word)
+            current_len += add_len
+        else:
+            result.append(" ".join(current))
+            current = [word]
+            current_len = len(word)
+
+    if current:
+        result.append(" ".join(current))
+
+    return result

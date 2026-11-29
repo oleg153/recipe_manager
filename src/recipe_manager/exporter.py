@@ -32,6 +32,35 @@ def _int_in_range(lo: int, hi: int):
     return _validate
 
 
+def list_recipes(args: Namespace) -> int:
+    db = Database(args.db_path)
+    recipes = db.list_recipe_summaries()
+    for r in recipes:
+        if recipe_matches_filter(r, args.words, not args.or_mode):
+            print(f"{r.id:5} {r.name}")
+    return 0
+
+
+def output_recipe(args: Namespace) -> int:
+    db = Database(args.db_path)
+    recipe = db.get_recipe(args.id)
+    desired_portions = args.portions if args.portions is not None else recipe.portions
+    desired_yield = args.yield_qty if args.yield_qty is not None else recipe.yield_qty
+    yield_decimals = args.ydec if args.ydec is not None else get_yield_decimals()
+    portions_decimals = args.pdec if args.pdec is not None else get_portions_decimals()
+    print(
+        render_recipe_txt(
+            recipe,
+            desired_portions,
+            desired_yield,
+            portions_decimals,
+            yield_decimals,
+            args.no_steps,
+        )
+    )
+    return 0
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="recipe-export",
@@ -128,36 +157,19 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=None,
         help="Кол-во знаков для yield (0..6)",
     )
+    cat_parser.add_argument(
+        "--no-steps",
+        "-n",
+        dest="no_steps",
+        action="store_true",
+        help="Не показывать шаги приготовления, только продукты",
+    )
 
     args = parser.parse_args(argv)
     args.command = {"list": "ls", "type": "cat", "print": "cat"}.get(
         args.command, args.command
     )
     return args
-
-
-def list_recipes(args: Namespace) -> int:
-    db = Database(args.db_path)
-    recipes = db.list_recipe_summaries()
-    for r in recipes:
-        if recipe_matches_filter(r, args.words, not args.or_mode):
-            print(f"{r.id:5} {r.name}")
-    return 0
-
-
-def output_recipe(args: Namespace) -> int:
-    db = Database(args.db_path)
-    recipe = db.get_recipe(args.id)
-    desired_portions = args.portions if args.portions is not None else recipe.portions
-    desired_yield = args.yield_qty if args.yield_qty is not None else recipe.yield_qty
-    yield_decimals = args.ydec if args.ydec is not None else get_yield_decimals()
-    portions_decimals = args.pdec if args.pdec is not None else get_portions_decimals()
-    print(
-        render_recipe_txt(
-            recipe, desired_portions, desired_yield, portions_decimals, yield_decimals
-        )
-    )
-    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
