@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
@@ -70,6 +71,9 @@ class RecipeView(QDialog):
         self.yield_label_portions.setFont(text_font())
         yield_label2.setFont(text_font())
 
+        self.only_products_check = QCheckBox("Без шагов")
+        self.only_products_check.stateChanged.connect(self._render)
+
         self.save_btn = QPushButton("Сохранить")
         self.save_btn.setFont(text_font())
         self.save_btn.clicked.connect(self._on_save_clicked)
@@ -83,6 +87,7 @@ class RecipeView(QDialog):
         bottom.addStretch(1)
         bottom.addWidget(QLabel(f" №{recipe.id}"))
         bottom.addStretch(1)
+        bottom.addWidget(self.only_products_check)
         bottom.addWidget(self.save_btn)
 
         layout = QVBoxLayout(self)
@@ -100,7 +105,7 @@ class RecipeView(QDialog):
             self.yield_spin.value(),
             get_portions_decimals(),
             get_yield_decimals(),
-            False,
+            self.only_products_check.isChecked(),
         )
 
     def _render(self, *_args) -> None:
