@@ -61,7 +61,7 @@ class RecipeView(QDialog):
         # self.yield_spin.setEnabled(total > 0)
         self.yield_spin.valueChanged.connect(self._render)
 
-        yield_label0 = QLabel("Нужный выход:")
+        yield_label0 = QLabel("Выход:")
         self.yield_label_portions = QLabel(
             plural_ru(recipe.portions, ("порция", "порции", "порций")) + " по"
         )

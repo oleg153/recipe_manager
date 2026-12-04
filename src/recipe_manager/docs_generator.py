@@ -158,3 +158,25 @@ def render_recipe_txt(
     _reformat_steps(context)
 
     return template.render(context)
+
+
+def render_recipe_html(
+    recipe: Recipe,
+    desired_portions: int,
+    desired_yield: float,
+    portions_decimals: int,
+    yield_decimals: int,
+    no_steps: bool,
+) -> str:
+    template = _ENV.get_template(TEMPLATE_HTML_NAME)
+    context = build_context(
+        recipe,
+        desired_portions,
+        desired_yield,
+        portions_decimals,
+        yield_decimals,
+        no_steps,
+    )
+    _reformat_steps(context)
+
+    return template.render(context)
