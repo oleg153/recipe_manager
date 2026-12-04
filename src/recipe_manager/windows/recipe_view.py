@@ -4,10 +4,9 @@
 (через подкласс RecipeMarkdownLabel), помещённым в QScrollArea.
 """
 
-# todo Добавить галку "Показывать только продукты"
-# todo по кнопке "сохранить" сохранять текст (или сделать выбор по типу файла txt, md или html
-
 from __future__ import annotations
+
+from pathlib import Path
 
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import (
@@ -25,7 +24,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ..docs_generator import render_recipe_md
+from ..docs_generator import render_recipe_html, render_recipe_md, render_recipe_txt
 from ..models import Recipe
 from ..settings import get_portions_decimals, get_yield_decimals
 from ..styles import number_font, text_font
@@ -97,9 +96,10 @@ class RecipeView(QDialog):
         self._render()
 
     # ------------------------------------------------------------------
-    def markdown(self) -> str:
-        """Markdown-текст документа для текущего значения полей «порций» и «выход»."""
-        return render_recipe_md(
+    def _render(self, *_args) -> None:
+        bar = self.scroll.verticalScrollBar()  # ty: ignore[unresolved-attribute]
+        position = bar.value()  # ty: ignore[unresolved-attribute]
+        content = render_recipe_md(
             self.recipe,
             self.portions_spin.value(),
             self.yield_spin.value(),
@@ -108,10 +108,7 @@ class RecipeView(QDialog):
             self.only_products_check.isChecked(),
         )
 
-    def _render(self, *_args) -> None:
-        bar = self.scroll.verticalScrollBar()  # ty: ignore[unresolved-attribute]
-        position = bar.value()  # ty: ignore[unresolved-attribute]
-        self.label.setMarkdown(self.markdown())
+        self.label.setMarkdown(content)
         self.yield_label_portions.setText(
             plural_ru(self.portions_spin.value(), ("порция", "порции", "порций"))
             + " по"
@@ -122,16 +119,33 @@ class RecipeView(QDialog):
     # ------------------------------------------------------------------
     def save_to(self, path: str) -> None:
         """Записывает markdown-документ в файл (UTF-8)."""
+
         with open(path, "w", encoding="utf-8", newline="\n") as f:
-            # todo replace to docs_generator.render_recipe_.. in according to file extension
-            f.write(self.markdown())
+            ext = Path(path).suffix.lower()
+            if ext == ".md":
+                render_recipe = render_recipe_md
+            elif ext == ".html":
+                render_recipe = render_recipe_html
+            else:
+                render_recipe = render_recipe_txt
+
+            content = render_recipe(
+                self.recipe,
+                self.portions_spin.value(),
+                self.yield_spin.value(),
+                get_portions_decimals(),
+                get_yield_decimals(),
+                self.only_products_check.isChecked(),
+            )
+
+            f.write(content)
 
     def _on_save_clicked(self) -> None:
         path, _ = QFileDialog.getSaveFileName(
             self,
             "Сохранить документ",
             f"{self.recipe.name}.md",
-            "Text (*.txt);Markdown (*.md);HTML (*.html);;Все файлы (*.*)",
+            "Markdown (*.md);;Text (*.txt);;HTML (*.html);;Все файлы (*.*)",
         )
         if not path:
             return

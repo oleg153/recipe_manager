@@ -3,6 +3,9 @@
 Запуск: recipe-manager /путь/к/базе.db
 (или: python -m recipe_manager.main /путь/к/базе.db)
 """
+# todo доделать шаблон html (Заголовок, язык, CSS)
+
+# todo сделать количество порций не целым, а плавающим
 
 from __future__ import annotations
 
