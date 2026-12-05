@@ -1,0 +1,125 @@
+#  name: Название рецепта, произвольный текст
+#  hydration: пекарская влажность теста (отношение вода/мука) 0.45 - пельмени, 0.7 - хлеб
+#  egg: отношение массы яиц к массе муки
+#  salt: отношение массы соли к массе муки
+#  sugar: отношение массы сахара к массе муки
+#  oil: отношение массы жира или масла к массе муки
+#  starter: доля муки в закваске к общей массе муки в рецепте (для жидкой - 0.1, для Levita Madre - 0.14)
+#  starter_hydration: отношение воды в закваске к муке в закваске (для жидкой - 1, для Levita Madre - 0.5)
+#  premium_flour: доля муки высшего сорта в общем количестве муки (произвольное число)
+#  first_grade_flour: доля муки первого сорта в общем количестве муки (произвольное число)
+#  whole_grain_flour: доля цельнозерновой муки в общем количестве муки (произвольное число)
+#  starch: отношение массы крахмала к массе муки
+#  gluten: отношение массы глютена к массе муки
+#  yeast: отношение массы дрожжей к массе муки
+#  ascorbic_acid: отношение массы аскорбиновой кислоты к массе муки
+#  acetic_acid: отношение массы уксусной кислоты к массе муки
+
+
+magic_word: recipes_yaml
+
+recipes:
+- name: Хлеб цельнозерновой
+  portion: 700
+  hydration: 0.77
+  salt: 0.02
+  sugar: 0.015
+  oil: 0.02
+  starter:
+    name: жидкая
+    part_of_total_flour: 0.1
+    hydration: 1
+  flour:
+    first_grade: 3
+    whole_grain: 1
+  yeast: 0.006
+
+- name: Хлеб цельнозерновой LM
+  portion: 700
+  hydration: 0.77
+  salt: 0.02
+  sugar: 0.015
+  oil: 0.02
+  starter:
+    name: Levita madre
+    part_of_total_flour: 0.14
+    hydration: 0.5
+  flour:
+    first_grade: 3
+    whole_grain: 1
+  yeast: 0.006
+
+- name: Хлеб
+  portion: 785
+  hydration: 0.7
+  salt: 0.02
+  sugar: 0.015
+  oil: 0.02
+  starter:
+    name: жидкая
+    part_of_total_flour: 0.1
+    hydration: 1
+  flour:
+    first_grade: 1
+  yeast: 0.006
+
+- name: Пицца
+  portion: 1400
+  hydration: 0.58
+  salt: 0.02
+  sugar: 0.015
+  oil: 0.04
+  starter:
+    name: жидкая
+    part_of_total_flour: 0.1
+    hydration: 1
+  flour:
+    first_grade: 1
+  gluten: 0.02
+  yeast: 0.007
+
+- name: Тостовый
+  portion: 700
+  hydration: 0.7
+  salt: 0.025
+  sugar: 0.065
+  oil: 0.08
+  starter:
+    name: жидкая
+    part_of_total_flour: 0.1
+    hydration: 1
+  flour:
+    premium: 1
+  gluten: 0.01
+  yeast: 0.008
+
+- name: Осетинские пироги
+  portion: 300
+  hydration: 0.65
+  egg: 0.02
+  salt: 0.02
+  sugar: 0.04
+  oil: 0.1
+  starter:
+    name: жидкая
+    part_of_total_flour: 0.1
+    hydration: 1
+  flour:
+    first_grade: 4
+    whole_grain: 1
+  yeast: 0.008
+
+- name: Пирожки
+  portion: 450
+  hydration: 0.62
+  egg: 0.02
+  salt: 0.02
+  sugar: 0.08
+  oil: 0.06
+  starter:
+    name: жидкая
+    part_of_total_flour: 0.1
+    hydration: 1
+  flour:
+    premium: 1
+  yeast: 0.008

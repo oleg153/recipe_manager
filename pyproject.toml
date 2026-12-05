@@ -3,7 +3,7 @@ name = "recipe-manager"
 version = "0.1.0"
 description = "Настольное приложение для управления кулинарными рецептами"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = [
     "pyqt6==6.12.1",
     "openpyxl>=3.1",
@@ -12,6 +12,7 @@ dependencies = [
     "jinja2>=3.1.6",
     "markdown-it-py>=4.3.0",
     "PyQt6-WebEngine>=6.6",
+    "pyyaml>=6.0.4",
 ]
 
 [project.scripts]

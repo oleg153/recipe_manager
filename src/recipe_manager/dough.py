@@ -1,0 +1,511 @@
+"""
+Тесто
+
+Этот модуль совершенно независим от остальной части проекта. Он предназначен для расчета рецепта теста на
+основе соотношений ингредиентов и выхода.
+
+Замечание: везде, где упоминается влажность, имеется ввиду пекарская влажность, то есть отношение воды к муке.
+
+Идея расчета рецепта:
+1. Основана на отношении общего количества воды и каждого ингредиента к количеству муки в рецепте
+2. Количество закваски (которая состоит только из муки и воды) в рецепте указывается через два значения:
+   - отношении количества муки в закваске к общему количеству муки в рецепте
+   - пекарской влажностью закваски
+   При внесении закваски количество муки и воды в рецепте правится так, чтобы общая пекарская влажность оставалась прежней
+3. Общее количество муки распределено между тремя видами муки - высшего сорта, первого сорта и цельнозерновой,
+   для каждой указана доля в общем количестве муки
+4. Получение окончательного рецепта делается на основе нужного количества теста, расчета количеств муки, воды и закваски,
+   и остальных ингредиентов
+
+Соотношения задаются в файле yaml.
+
+Список полей:
+ - `name`: Название рецепта, произвольный текст
+ - `hydration`: пекарская влажность теста (отношение вода/мука) 0.45 - пельмени, 0.7 - хлеб
+ - `egg`: отношение массы яиц к массе муки
+ - `salt`: отношение массы соли к массе муки
+ - `sugar`: отношение массы сахара к массе муки
+ - `oil`: отношение массы жира или масла к массе муки
+ - `starter`: доля муки в закваске к общей массе муки в рецепте (для жидкой - 0.1, для Levita Madre - 0.14)
+ - `starter_hydration`: отношение воды в закваске к муке в закваске (для жидкой - 1, для Levita Madre - 0.5)
+ - `premium_flour`: доля муки высшего сорта в общем количестве муки (произвольное число)
+ - `first_grade_flour`: доля муки первого сорта в общем количестве муки (произвольное число)
+ - `whole_grain_flour`: доля цельнозерновой муки в общем количестве муки (произвольное число)
+ - `starch`: отношение массы крахмала к массе муки
+ - `gluten`: отношение массы глютена к массе муки
+ - `yeast`: отношение массы дрожжей к массе муки
+ - `ascorbic_acid`: отношение массы аскорбиновой кислоты к массе муки
+ - `acetic_acid`: отношение массы уксусной кислоты к массе муки
+
+
+Примерный формат yaml базы данных:
+``` yaml
+magic_word: recipes_yaml
+
+recipes:
+- name: Хлеб цельнозерновой
+  portion: 700
+  hydration: 0.77
+  salt: 0.02
+  sugar: 0.015
+  oil: 0.02
+  starter:
+    name: жидкая
+    part_of_total_flour: 0.1
+    hydration: 1
+  flour:
+    first_grade: 3
+    whole_grain: 1
+  yeast: 0.006
+
+- name: Пицца
+  portion: 1400
+  hydration: 0.58
+  salt: 0.02
+  sugar: 0.015
+  oil: 0.04
+  starter:
+    name: жидкая
+    part_of_total_flour: 0.1
+    hydration: 1
+  flour:
+    first_grade: 1
+  gluten: 0.02
+  yeast: 0.007
+```
+"""
+
+import argparse
+import copy
+import sys
+from enum import StrEnum
+
+# from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+
+class RecipeField(StrEnum):
+    """Поля верхнего уровня входных данных рецепта."""
+
+    NAME = "name"
+    YIELD_QTY = "yield_qty"
+    HYDRATION = "hydration"
+    STARTER = "starter"
+    FLOUR = "flour"
+
+
+class StarterField(StrEnum):
+    """Поля вложенного словаря 'starter'."""
+
+    FLOUR_PART = "part_of_total_flour"
+    HYDRATION = "hydration"
+    NAME = "name"
+
+
+class Ingredient(StrEnum):
+    """
+    Ингредиенты итогового рецепта - то, что оказывается ключами в self.recipe
+    и в конечном счете попадает в выдачу get_recipe().
+    """
+
+    WATER = "water"
+    EGG = "egg"
+    SALT = "salt"
+    SUGAR = "sugar"
+    OIL = "oil"
+    STARTER = "starter"
+    FL_PREMIUM = "premium"
+    FL_FIRST_GRADE = "first_grade"
+    FL_WHOLE_GRAIN = "whole_grain"
+    STARCH = "starch"
+    GLUTEN = "gluten"
+    YEAST = "yeast"
+    ASCORBIC_ACID = "ascorbic_acid"
+    ACETIC_ACID = "acetic_acid"
+
+
+# Группы ингредиентов для удобства итерации
+EXTRA_INGREDIENTS = (
+    Ingredient.EGG,
+    Ingredient.SALT,
+    Ingredient.SUGAR,
+    Ingredient.OIL,
+    Ingredient.STARCH,
+    Ingredient.GLUTEN,
+    Ingredient.YEAST,
+    Ingredient.ASCORBIC_ACID,
+    Ingredient.ACETIC_ACID,
+)
+FLOUR_TYPES = (
+    Ingredient.FL_PREMIUM,
+    Ingredient.FL_FIRST_GRADE,
+    Ingredient.FL_WHOLE_GRAIN,
+)
+
+# Единый источник правды: (русское название, порядок сортировки в выдаче).
+# Раньше это были два параллельных словаря (_TRANSLATION и _SERIAL), которые
+# нужно было синхронизировать вручную при добавлении нового ингредиента.
+_INGREDIENT_INFO: dict[Ingredient, tuple[str, int]] = {
+    Ingredient.WATER: ("Вода", 1),
+    Ingredient.EGG: ("Яйцо", 2),
+    Ingredient.SALT: ("Соль", 3),
+    Ingredient.SUGAR: ("Сахар", 4),
+    Ingredient.OIL: ("Жир", 5),
+    Ingredient.STARTER: (
+        "Закваска",
+        6,
+    ),  # имя переопределяется индивидуальным именем закваски
+    Ingredient.FL_PREMIUM: ("Мука в/с", 7),
+    Ingredient.FL_FIRST_GRADE: ("Мука 1-го сорта", 8),
+    Ingredient.FL_WHOLE_GRAIN: ("Мука цельнозерновая", 9),
+    Ingredient.STARCH: ("Крахмал", 10),
+    Ingredient.GLUTEN: ("Глютен", 11),
+    Ingredient.ASCORBIC_ACID: ("Аскорбиновая кислота", 12),
+    Ingredient.ACETIC_ACID: ("Уксусная кислота", 13),
+    Ingredient.YEAST: ("Дрожжи", 14),
+}
+
+_DEFAULT_SERIAL = 99  # для сортировки неизвестных ингредиентов в конец
+
+
+def _validate_top_level(params: dict) -> None:
+    """Проверяет наличие обязательных полей верхнего уровня."""
+    if RecipeField.NAME not in params or RecipeField.HYDRATION not in params:
+        raise ValueError("Отсутствуют обязательные поля (name или hydration) в рецепте")
+
+
+class BreadRecipe:
+    """
+    Класс для расчета рецепта хлеба.
+
+    Примечание: Расчет ведется в 'пекарских процентах', где общая масса муки
+    принимается за 1.0 (100%). Параметр hydration (отношение массы воды к массе муки)
+    также задается как коэффициент (например, 0.65 для 65%). Финальный вес
+    ингредиентов нормируется методом get_recipe в зависимости от желаемого выхода теста (amount).
+    """
+
+    def __init__(self, original_data: dict[str, Any]):
+        # Используем deepcopy, чтобы не изменять вложенные словари оригинала
+        params = copy.deepcopy(original_data)
+
+        _validate_top_level(params)
+
+        self.name: str = params.pop(RecipeField.NAME)
+        self.hydration: float = self._pop_non_negative(
+            params, RecipeField.HYDRATION, "влажность рецепта"
+        )
+        self.yield_qty: float = params.pop(RecipeField.YIELD_QTY, None)
+
+        self.starter_name: str = ""
+        self.recipe: dict[Ingredient, float] = self._build_recipe(params)
+        self.total: float = sum(self.recipe.values())
+
+    def _build_recipe(self, params: dict) -> dict[Ingredient, float]:
+        """
+        Собирает итоговый словарь ингредиентов рецепта: воду и закваску,
+        муку по видам и дополнительные ингредиенты. Мутирует params, вынимая
+        из него обработанные поля - после вызова в params должно ничего не остаться.
+        """
+        recipe: dict[Ingredient, float] = {Ingredient.WATER: self.hydration}
+        flour_required = 1.0
+
+        if RecipeField.STARTER in params:
+            starter_flour, starter_water, flour_required = self._apply_starter(
+                params.pop(RecipeField.STARTER), flour_required
+            )
+            recipe[Ingredient.STARTER] = starter_flour + starter_water
+            recipe[Ingredient.WATER] -= starter_water
+
+            if recipe[Ingredient.WATER] < 0:
+                raise ValueError(
+                    f'Влажность закваски несовместима с общей влажностью рецепта "{self.name}"'
+                )
+
+        if RecipeField.FLOUR not in params:
+            raise ValueError(f'В рецепте "{self.name}" не указана мука')
+        recipe.update(self._build_flour(params.pop(RecipeField.FLOUR), flour_required))
+
+        recipe.update(self._build_extra_ingredients(params))
+
+        if params:
+            raise ValueError(
+                f'В рецепте "{self.name}" обнаружены неизвестные поля: {list(params.keys())}'
+            )
+
+        return recipe
+
+    def _apply_starter(
+        self, starter: dict, flour_required: float
+    ) -> tuple[float, float, float]:
+        """
+        Вычисляет относительное количество муки и воды в закваске, попутно
+        уменьшая долю "свободной" муки (flour_required), которую еще предстоит
+        распределить по видам. Устанавливает self.starter_name.
+        Возвращает (мука_закваски, вода_закваски, обновленный flour_required).
+        """
+        flour_part = self._pop_non_negative(
+            starter,
+            StarterField.FLOUR_PART,
+            "доля муки в закваске (part_of_total_flour)",
+            allow_zero=False,
+        )
+        hydration = self._pop_non_negative(
+            starter, StarterField.HYDRATION, "влажность закваски"
+        )
+
+        name_suffix = ""
+        if StarterField.NAME in starter:
+            name_suffix = f" {starter.pop(StarterField.NAME)}"
+
+        if starter:
+            raise ValueError(
+                f'В рецепте "{self.name}" в параметрах закваски неизвестные поля: {list(starter.keys())}'
+            )
+
+        self.starter_name = f"Закваска{name_suffix} {hydration * 100:.0f}%"
+
+        flour_required -= flour_part
+        if not 0 < flour_required <= 1.0:
+            raise ValueError(
+                f"Некорректная доля муки в закваске (part_of_total_flour) "
+                f'для рецепта "{self.name}"'
+            )
+
+        return flour_part, flour_part * hydration, flour_required
+
+    def _build_flour(
+        self, flours_dict: dict, flour_required: float
+    ) -> dict[Ingredient, float]:
+        """Распределяет общее количество муки по видам в соответствии с их долями."""
+        total_parts = 0.0
+        res: dict[Ingredient, float] = {}
+
+        for flour_type in FLOUR_TYPES:
+            if flour_type in flours_dict:
+                part = self._pop_non_negative(
+                    flours_dict, flour_type, f'доля муки "{flour_type}"'
+                )
+                res[flour_type] = part
+                total_parts += part
+
+        if total_parts == 0:
+            raise ValueError(
+                f'Не указано количество ни для одного вида муки для рецепта "{self.name}"'
+            )
+        if flours_dict:
+            raise ValueError(
+                f'В рецепте "{self.name}" в видах муки неизвестные поля: {list(flours_dict.keys())}'
+            )
+
+        # Нормируем доли муки так, чтобы их сумма равнялась flour_required
+        for flour_type in res:
+            res[flour_type] *= flour_required / total_parts
+
+        return res
+
+    def _build_extra_ingredients(self, params: dict) -> dict[Ingredient, float]:
+        """Вынимает из params дополнительные ингредиенты (яйцо, соль и т.д.)."""
+        res: dict[Ingredient, float] = {}
+        for ingredient in EXTRA_INGREDIENTS:
+            if ingredient in params:
+                res[ingredient] = self._pop_non_negative(
+                    params, ingredient, f'ингредиент "{ingredient}"'
+                )
+        return res
+
+    def _pop_non_negative(
+        self, source: dict, key: str, description: str, allow_zero: bool = True
+    ) -> float:
+        """
+        Достает из словаря числовое значение по ключу и проверяет, что оно
+        является неотрицательным числом (или строго положительным, если
+        allow_zero=False). Общая точка валидации для всех числовых полей рецепта.
+        """
+        value = source.pop(key)
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            raise TypeError(
+                f'В рецепте "{self.name}" некорректное значение поля {description}: {value!r}'
+            )
+        if allow_zero and value < 0:
+            raise ValueError(
+                f'В рецепте "{self.name}" отрицательное значение поля {description}'
+            )
+        if not allow_zero and value <= 0:
+            raise ValueError(
+                f'В рецепте "{self.name}" значение поля {description} должно быть положительным'
+            )
+        return value
+
+    def get_recipe(self, amount: float | None = None) -> list[tuple[str, float]]:
+        """
+        Формирует итоговый список ингредиентов для заданного веса теста.
+        :param amount: Желаемый итоговый вес теста. Если не задан, берется self.yield_qty.
+        :return: Список кортежей (Название ингредиента, Вес).
+        """
+        if amount is None:
+            amount = self.yield_qty
+
+        coefficient = amount / self.total
+
+        # Сортируем ингредиенты по заранее заданному порядку (неизвестные - в конец)
+        sorted_items = sorted(
+            self.recipe.items(),
+            key=lambda item: _INGREDIENT_INFO.get(item[0], ("", _DEFAULT_SERIAL))[1],
+        )
+
+        result = []
+        for ingredient, weight in sorted_items:
+            # Если это закваска, берем ее кастомное имя, иначе - перевод по умолчанию
+            if ingredient == Ingredient.STARTER:
+                display_name = self.starter_name
+            else:
+                display_name = _INGREDIENT_INFO[ingredient][0]
+            result.append((display_name, weight * coefficient))
+
+        return result
+
+
+def get_recipe_lines(args) -> list[str]:
+    # id: int, recipe: BreadRecipe, recipe_yield: float, precision: int
+    recipe = BreadRecipe(args.recipes_db["recipes"][args.id - 1])
+    header = f"{args.id:2}. {recipe.name}"
+    lines: list[str] = [header, "=" * len(header)]
+
+    recipe_yield: float = args.recipe_yield
+    if not recipe_yield:
+        recipe_yield = recipe.yield_qty
+    if not recipe_yield or recipe_yield <= 0:
+        raise ValueError(f"Не указан или указан неверный выход рецепта: {recipe_yield}")
+
+    products = recipe.get_recipe(recipe_yield)
+    p_width = max(len(p[0]) for p in products)
+    tot = 0
+    for p in products:
+        tot += p[1]
+        lines.append(f"{p[0]:<{p_width}}  {p[1]:8.{args.precision}f}")
+    lines.append("-" * (p_width + 8 + 2))
+    lines.append(f"{' ':<{p_width}}  {tot:8.{args.precision}f}")
+    return lines
+
+
+def cmd_list(args):
+    """Выводит список заголовков всех рецептов с номерами."""
+    for i, r in enumerate(args.recipes_db["recipes"]):
+        print(f"{i + 1:3}. {r['name']}")
+
+
+def cmd_type_recipe(args):
+    # def cmd_type_recipe(recipe: BreadRecipe, id, recipe_yield, details, precision):
+    """Выводит рецепт по номеру."""
+
+    n = len(args.recipes_db["recipes"])
+    if args.id < 1 or args.id > n:
+        raise ValueError(f"Неверный номер рецепта {args.id}: должен быть от 1 до {n}")
+
+    for l in get_recipe_lines(args):
+        print(l)
+    print()
+
+
+def get_recipes_yaml_data(filename):
+    with open(filename, "r", encoding="utf-8") as file:
+        recipes = yaml.safe_load(file)
+        if not isinstance(recipes, dict) or recipes["magic_word"] != "recipes_yaml":
+            raise ValueError("файл рецептов содержит нераспознаваемые данные")
+        return recipes
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(
+        prog="bread",
+        description="Приложение рецептов хлеба",
+    )
+    subparsers = parser.add_subparsers(dest="command")
+    parser.add_argument(
+        "--db",
+        dest="db_file",
+        type=str,
+        default="dough.yaml",
+        help="yaml файл с рецептами",
+    )
+    parser.add_argument(
+        "--show_db",
+        dest="show_db",
+        action="store_true",
+        help="Показать расположения yaml файла с БД рецептов",
+    )
+
+    # --- команда ls / список ---
+    p_ls = subparsers.add_parser(
+        "ls",
+        aliases=["список"],
+        help="Вывести список заголовков всех рецептов",
+    )
+    p_ls.set_defaults(func=cmd_list)
+
+    # --- команда type / выведи ---
+    p_type = subparsers.add_parser(
+        "type",
+        aliases=["выведи"],
+        help="Вывести рецепт",
+    )
+    p_type.add_argument(
+        "id",
+        type=int,
+        metavar="номер",
+        help="Номер рецепта",
+    )
+    p_type.add_argument(
+        "recipe_yield",
+        type=int,
+        nargs="?",
+        default=None,
+        metavar="выход",
+        help="Выход (необязательно)",
+    )
+    p_type.add_argument(
+        "-п",
+        "-d",
+        "--подробно",
+        "--details",
+        dest="details",
+        action="store_true",
+        help="Подробный вывод",
+    )
+    p_type.add_argument(
+        "-т",
+        "-p",
+        "--точность",
+        "--precision",
+        dest="precision",
+        type=int,
+        default=1,
+        help="Точность вычислений",
+    )
+    p_type.set_defaults(func=cmd_type_recipe)
+
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+
+    args = parse_args(argv)
+    if args.show_db:
+        print(f'Файл БД "{Path(args.db_file).resolve()}"\n')
+
+    recipes_yaml = get_recipes_yaml_data(args.db_file)
+    args.recipes_db = recipes_yaml
+
+    # 0. команда отсутствует → ведём себя как `ls`
+    if args.command is None:
+        cmd_list(args)
+        return 0
+
+    return args.func(args) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
