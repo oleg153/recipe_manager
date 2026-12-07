@@ -197,7 +197,7 @@ class BreadRecipe:
         self.hydration: float = self._pop_non_negative(
             params, RecipeField.HYDRATION, "влажность рецепта"
         )
-        self.yield_qty: float = params.pop(RecipeField.YIELD_QTY, None)
+        self.yield_qty = params.pop(RecipeField.YIELD_QTY, 1)
 
         self.starter_name: str = ""
         self.recipe: dict[Ingredient, float] = self._build_recipe(params)
@@ -413,7 +413,7 @@ def cmd_type_recipe(args):
 def get_recipes_yaml_data(filename):
     with open(filename, "r", encoding="utf-8") as file:
         recipes = yaml.safe_load(file)
-        if not isinstance(recipes, dict) or recipes["magic_word"] != "recipes_yaml":
+        if not isinstance(recipes, dict) or recipes.get("magic_word") != "recipes_yaml":
             raise ValueError("файл рецептов содержит нераспознаваемые данные")
         return recipes
 
@@ -504,9 +504,10 @@ def main(argv=None):
         if args.command is None:
             cmd_list(args)
             return 0
+        return args.func(args) or 0
     except (ValueError, TypeError) as e:
         print(f"Ошибка: {e}", file=sys.stderr)
-    return args.func(args) or 0
+        return 1
 
 
 if __name__ == "__main__":
