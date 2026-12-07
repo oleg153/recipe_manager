@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from enum import Enum
 from itertools import groupby
 from pathlib import Path
 from typing import Any
@@ -13,9 +14,6 @@ from .models import Recipe
 from .utils import format_quantity, plural_ru, wrap_lines
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
-TEMPLATE_TXT_NAME = "recipe.txt.j2"
-TEMPLATE_MD_NAME = "recipe.md.j2"
-TEMPLATE_HTML_NAME = "recipe.html.j2"
 
 # Символы, имеющие специальное значение в markdown. Тексты рецепта в БД —
 # обычный текст, поэтому они экранируются, чтобы отображаться буквально.
@@ -61,10 +59,14 @@ def build_context(
     yield_decimals: int,
     no_steps: bool,
 ) -> dict[str, Any]:
-    factor = (desired_portions * desired_yield) / (recipe.portions * recipe.yield_qty)
+    factor = (
+        1
+        if recipe.portions == 0 or recipe.yield_qty == 0
+        else (desired_portions * desired_yield) / (recipe.portions * recipe.yield_qty)
+    )
 
     blocks: list[dict[str, Any]] = []
-    step_no = 0
+    # step_no = 0
     for bi in recipe.body:
         if bi.kind == "product" and bi.product:
             p = bi.product
@@ -80,7 +82,7 @@ def build_context(
             else:
                 blocks.append({"kind": "products", "rows": [row]})
         elif bi.kind == "step" and bi.step and not no_steps:
-            step_no += 1
+            # step_no += 1
             # blocks.append({"kind": "step", "number": step_no, "text": bi.step.text})
             blocks.append({"kind": "step", "text": bi.step.text})
 
@@ -99,32 +101,28 @@ def build_context(
         "closing": recipe.closing_text,
         "tags": recipe.tags,
         "product_col_width": max(
-            len(b.product.name)  # ty: ignore[unresolved-attribute]
-            for b in recipe.body
-            if b.kind == "product"
+            (
+                len(b.product.name)  # ty: ignore[unresolved-attribute]
+                for b in recipe.body
+                if b.kind == "product"
+            ),
+            default=10,
         ),
     }
 
 
-def render_recipe_md(
-    recipe: Recipe,
-    desired_portions: int,
-    desired_yield: float,
-    portions_decimals: int,
-    yield_decimals: int,
-    no_steps: bool,
-) -> str:
-    template = _ENV.get_template(TEMPLATE_MD_NAME)
-    return template.render(
-        build_context(
-            recipe,
-            desired_portions,
-            desired_yield,
-            portions_decimals,
-            yield_decimals,
-            no_steps,
-        )
-    )
+class Format(Enum):
+    label: str  # ty: ignore[unresolved-attribute]
+
+    def __new__(cls, value, label):
+        obj = object.__new__(cls)
+        obj._value_ = value
+        obj.label = label  # ty: ignore[unresolved-attribute]
+        return obj
+
+    TXT = ("txt", "Простой текст")
+    MD = ("md", "Markdown")
+    HTML = ("html", " HTML")
 
 
 def _reformat_steps(context: dict[str, Any]):
@@ -138,15 +136,15 @@ def _reformat_steps(context: dict[str, Any]):
     context["blocks"] = result
 
 
-def render_recipe_txt(
+def render_recipe(
     recipe: Recipe,
+    fmt: Format,
     desired_portions: int,
     desired_yield: float,
     portions_decimals: int,
     yield_decimals: int,
     no_steps: bool,
 ) -> str:
-    template = _ENV.get_template(TEMPLATE_TXT_NAME)
     context = build_context(
         recipe,
         desired_portions,
@@ -155,28 +153,8 @@ def render_recipe_txt(
         yield_decimals,
         no_steps,
     )
-    _reformat_steps(context)
 
-    return template.render(context)
-
-
-def render_recipe_html(
-    recipe: Recipe,
-    desired_portions: int,
-    desired_yield: float,
-    portions_decimals: int,
-    yield_decimals: int,
-    no_steps: bool,
-) -> str:
-    template = _ENV.get_template(TEMPLATE_HTML_NAME)
-    context = build_context(
-        recipe,
-        desired_portions,
-        desired_yield,
-        portions_decimals,
-        yield_decimals,
-        no_steps,
-    )
-    _reformat_steps(context)
-
+    template = _ENV.get_template(f"recipe.{fmt.value}.j2")
+    if fmt == Format.TXT:
+        _reformat_steps(context)
     return template.render(context)

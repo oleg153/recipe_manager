@@ -72,7 +72,7 @@ class Recipe:
     def has_photo(self) -> bool:
         return bool(self.photo_bytes) or self.photo_id is not None
 
-    def products(self) -> list[ProductItem | None]:
+    def products(self) -> list[ProductItem]:
         return [bi.product for bi in self.body if bi.kind == "product" and bi.product]
 
     def sum_product_quantity(self) -> float:

@@ -6,8 +6,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -24,7 +22,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ..docs_generator import render_recipe_html, render_recipe_md, render_recipe_txt
+from ..docs_generator import Format, render_recipe
 from ..models import Recipe
 from ..settings import get_portions_decimals, get_yield_decimals
 from ..styles import number_font, text_font
@@ -55,7 +53,7 @@ class RecipeView(QDialog):
         self.yield_spin.setFont(number_font())
         self.yield_spin.setDecimals(3)
         self.yield_spin.setRange(0.001, 10_000_000.0)
-        self.yield_spin.setValue(recipe.yield_qty)  # total if total > 0 else 1.0)
+        self.yield_spin.setValue(recipe.yield_qty)
 
         # Без продуктов пересчитывать нечего.
         # self.yield_spin.setEnabled(total > 0)
@@ -99,8 +97,9 @@ class RecipeView(QDialog):
     def _render(self, *_args) -> None:
         bar = self.scroll.verticalScrollBar()  # ty: ignore[unresolved-attribute]
         position = bar.value()  # ty: ignore[unresolved-attribute]
-        content = render_recipe_md(
+        content = render_recipe(
             self.recipe,
+            Format.MD,
             self.portions_spin.value(),
             self.yield_spin.value(),
             get_portions_decimals(),
@@ -117,20 +116,13 @@ class RecipeView(QDialog):
         QTimer.singleShot(0, lambda: bar.setValue(position))  # ty: ignore[unresolved-attribute]
 
     # ------------------------------------------------------------------
-    def save_to(self, path: str) -> None:
+    def save_to(self, path: str, fmt: Format) -> None:
         """Записывает markdown-документ в файл (UTF-8)."""
 
         with open(path, "w", encoding="utf-8", newline="\n") as f:
-            ext = Path(path).suffix.lower()
-            if ext == ".md":
-                render_recipe = render_recipe_md
-            elif ext == ".html":
-                render_recipe = render_recipe_html
-            else:
-                render_recipe = render_recipe_txt
-
             content = render_recipe(
                 self.recipe,
+                fmt,
                 self.portions_spin.value(),
                 self.yield_spin.value(),
                 get_portions_decimals(),
@@ -141,16 +133,19 @@ class RecipeView(QDialog):
             f.write(content)
 
     def _on_save_clicked(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(
+        filters = [f"{f.label} (*.{f.value})" for f in Format]
+        formats = [f for f in Format]
+        path, selected_filter = QFileDialog.getSaveFileName(
             self,
             "Сохранить документ",
-            f"{self.recipe.name}.md",
-            "Markdown (*.md);;Text (*.txt);;HTML (*.html);;Все файлы (*.*)",
+            f"{self.recipe.name}.{formats[0].value}",
+            ";;".join(filters),  # ty: ignore[unresolved-attribute]
         )
+        fmt = formats[filters.index(selected_filter)]
         if not path:
             return
         try:
-            self.save_to(path)
+            self.save_to(path, fmt)
         except OSError as exc:
             QMessageBox.critical(self, "Ошибка", f"Не удалось сохранить файл:\n{exc}")
             return

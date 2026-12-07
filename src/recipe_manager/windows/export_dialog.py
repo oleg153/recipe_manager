@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ..docs_generator import render_recipe_html, render_recipe_md, render_recipe_txt
+from ..docs_generator import Format, render_recipe
 from ..models import Recipe
 from ..settings import get_portions_decimals, get_yield_decimals
 from ..styles import number_font, text_font
@@ -70,27 +70,26 @@ class ExportWindow(QDialog):
 
     def _do_export(self) -> None:
         fmt = self.format_combo.currentText()
-        only_products = self.only_products_check.isChecked()
         desired_yield = self.yield_spin.value()
         desired_portions = self.portions_spin.value()
-        decimals = get_portions_decimals()
         only_products = self.only_products_check.isChecked()
 
         if fmt == FORMAT_TEXT:
-            render_recipe = render_recipe_txt
+            format = Format.TXT
             ext = "txt"
             file_filter = "Текстовые файлы (*.txt)"
         elif fmt == FORMAT_MD:
-            render_recipe = render_recipe_md
+            format = Format.MD
             ext = "md"
-            file_filter = "MD файлы (*.html)"
+            file_filter = "MD файлы (*.md)"
         else:
-            render_recipe = render_recipe_html
+            format = Format.HTML
             ext = "html"
             file_filter = "HTML файлы (*.html)"
 
         content = render_recipe(
             self.recipe,
+            format,
             desired_portions,
             desired_yield,
             get_portions_decimals(),

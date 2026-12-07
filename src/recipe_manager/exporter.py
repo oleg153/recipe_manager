@@ -6,7 +6,7 @@ import argparse
 import sys
 from argparse import Namespace
 
-from recipe_manager.docs_generator import render_recipe_txt
+from recipe_manager.docs_generator import Format, render_recipe
 from recipe_manager.settings import get_portions_decimals, get_yield_decimals
 from recipe_manager.utils import recipe_matches_filter
 
@@ -49,8 +49,9 @@ def output_recipe(args: Namespace) -> int:
     yield_decimals = args.ydec if args.ydec is not None else get_yield_decimals()
     portions_decimals = args.pdec if args.pdec is not None else get_portions_decimals()
     print(
-        render_recipe_txt(
+        render_recipe(
             recipe,
+            args.format,
             desired_portions,
             desired_yield,
             portions_decimals,
@@ -120,11 +121,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     cat_parser.add_argument(
         "id",
         metavar="ID",
+        type=int,
         help="Номер рецепта, например 1001",
     )
     cat_parser.add_argument(
         "-f",
         "--format",
+        dest="format",
         metavar="FORMAT",
         choices=["md", "txt", "html"],
         default="txt",
@@ -169,6 +172,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     args.command = {"list": "ls", "type": "cat", "print": "cat"}.get(
         args.command, args.command
     )
+    if hasattr(args, "format"):
+        args.format = Format(args.format)
     return args
 
 
@@ -178,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
         return list_recipes(args)
     if args.command == "cat":
         return output_recipe(args)
-    print(f"Неизвестная команда '{args.comand}'", file=sys.stderr)
+    print(f"Неизвестная команда '{args.command}'", file=sys.stderr)
     return 1
 
 

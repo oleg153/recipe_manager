@@ -44,7 +44,7 @@ magic_word: recipes_yaml
 
 recipes:
 - name: Хлеб цельнозерновой
-  portion: 700
+  yield_qty: 700
   hydration: 0.77
   salt: 0.02
   sugar: 0.015
@@ -59,7 +59,7 @@ recipes:
   yeast: 0.006
 
 - name: Пицца
-  portion: 1400
+  yield_qty: 1400
   hydration: 0.58
   salt: 0.02
   sugar: 0.015
@@ -420,7 +420,7 @@ def get_recipes_yaml_data(filename):
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(
-        prog="bread",
+        prog="dough",
         description="Приложение рецептов хлеба",
     )
     subparsers = parser.add_subparsers(dest="command")
@@ -448,8 +448,8 @@ def parse_args(argv):
 
     # --- команда type / выведи ---
     p_type = subparsers.add_parser(
-        "type",
-        aliases=["выведи"],
+        "cat",
+        aliases=["type", "выведи"],
         help="Вывести рецепт",
     )
     p_type.add_argument(
@@ -493,17 +493,19 @@ def parse_args(argv):
 def main(argv=None):
 
     args = parse_args(argv)
-    if args.show_db:
-        print(f'Файл БД "{Path(args.db_file).resolve()}"\n')
+    try:
+        if args.show_db:
+            print(f'Файл БД "{Path(args.db_file).resolve()}"\n')
 
-    recipes_yaml = get_recipes_yaml_data(args.db_file)
-    args.recipes_db = recipes_yaml
+        recipes_yaml = get_recipes_yaml_data(args.db_file)
+        args.recipes_db = recipes_yaml
 
-    # 0. команда отсутствует → ведём себя как `ls`
-    if args.command is None:
-        cmd_list(args)
-        return 0
-
+        # 0. команда отсутствует → ведём себя как `ls`
+        if args.command is None:
+            cmd_list(args)
+            return 0
+    except (ValueError, TypeError) as e:
+        print(f"Ошибка: {e}", file=sys.stderr)
     return args.func(args) or 0
 
 

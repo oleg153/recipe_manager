@@ -51,7 +51,7 @@ class MainWindow(QMainWindow):
             "Отмечено — рецепт должен совпасть по всем словам фильтра (И).\n"
             "Не отмечено — достаточно совпадения хотя бы по одному слову (ИЛИ)."
         )
-        self.and_mode_check.setChecked(True)
+        self.and_mode_check.setChecked(False)
         self.and_mode_check.stateChanged.connect(self._on_filter_changed)
 
         clear_btn = QPushButton("Очистить")
