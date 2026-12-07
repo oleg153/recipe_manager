@@ -51,6 +51,32 @@ CREATE TABLE IF NOT EXISTS recipe_tags (
 CREATE INDEX IF NOT EXISTS idx_recipe_items_recipe ON recipe_items(recipe_id);
 CREATE INDEX IF NOT EXISTS idx_recipe_tags_recipe ON recipe_tags(recipe_id);
 CREATE INDEX IF NOT EXISTS idx_recipe_tags_tag ON recipe_tags(tag_id);
+
+-- Рецепты теста: соотношения ингредиентов (пекарские проценты) для dough.py.
+-- Одна строка на рецепт; доля муки в закваске и её влажность хранятся здесь же,
+-- поэтому отдельная таблица starter не нужна. NULL в числовом поле означает
+-- "ингредиент/параметр не используется в рецепте".
+CREATE TABLE IF NOT EXISTS dough (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    name              TEXT    NOT NULL UNIQUE,
+    yield_qty         REAL,                          -- выход теста, гр
+    hydration         REAL    NOT NULL,              -- пекарская влажность теста
+    egg               REAL,
+    salt              REAL,
+    sugar             REAL,
+    oil               REAL,
+    starter_name      TEXT,                          -- жидкая / Levita madre / ...
+    starter_flour_part REAL,                         -- доля муки закваски в общей муке
+    starter_hydration  REAL,                         -- пекарская влажность закваски
+    premium_flour     REAL,                          -- доли видов муки (произвольные части)
+    first_grade_flour REAL,
+    whole_grain_flour REAL,
+    starch            REAL,
+    gluten            REAL,
+    yeast             REAL,
+    ascorbic_acid     REAL,
+    acetic_acid       REAL
+);
 """
 
 
@@ -275,6 +301,68 @@ class Database:
     def delete_recipe(self, recipe_id: int) -> None:
         self.conn.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
         self.conn.commit()
+
+    # ------------------------------------------------------------------
+    # Рецепты теста (таблица dough) — используются модулем dough.py
+    # ------------------------------------------------------------------
+    def list_dough_recipes(self) -> list[sqlite3.Row]:
+        """Все рецепты теста, в стабильном порядке по id."""
+        return self.conn.execute(
+            "SELECT * FROM dough ORDER BY id"
+        ).fetchall()
+
+    def get_dough_recipe(self, dough_id: int) -> sqlite3.Row:
+        row = self.conn.execute(
+            "SELECT * FROM dough WHERE id = ?", (dough_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"Dough recipe {dough_id} not found")
+        return row
+
+    def save_dough_recipe(self, data: dict) -> int:
+        """Вставляет или обновляет строку таблицы dough.
+
+        Ожидает словарь с ключами 'name', 'yield_qty', 'hydration' и опционально
+        остальными полями схемы; 'id' — если задан, выполняется UPDATE.
+        Возвращает id сохранённой записи.
+        """
+        columns = (
+            "name",
+            "yield_qty",
+            "hydration",
+            "egg",
+            "salt",
+            "sugar",
+            "oil",
+            "starter_name",
+            "starter_flour_part",
+            "starter_hydration",
+            "premium_flour",
+            "first_grade_flour",
+            "whole_grain_flour",
+            "starch",
+            "gluten",
+            "yeast",
+            "ascorbic_acid",
+            "acetic_acid",
+        )
+        values = [data.get(col) for col in columns]
+        dough_id = data.get("id")
+        if dough_id is None:
+            cur = self.conn.execute(
+                f"INSERT INTO dough ({', '.join(columns)}) "
+                f"VALUES ({', '.join('?' * len(columns))})",
+                values,
+            )
+            dough_id = cur.lastrowid
+        else:
+            self.conn.execute(
+                f"UPDATE dough SET {', '.join(c + ' = ?' for c in columns)} "
+                "WHERE id = ?",
+                (*values, dough_id),
+            )
+        self.conn.commit()
+        return dough_id
 
     # ------------------------------------------------------------------
     # Обслуживание изображений
