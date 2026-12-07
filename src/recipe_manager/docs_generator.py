@@ -8,7 +8,12 @@ from itertools import groupby
 from pathlib import Path
 from typing import Any
 
-from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from jinja2 import (
+    Environment,
+    FileSystemLoader,
+    StrictUndefined,
+    select_autoescape,
+)
 
 from .models import Recipe
 from .utils import format_quantity, plural_ru, wrap_lines
@@ -36,7 +41,9 @@ def one_line(value: Any) -> str:
 def _make_environment() -> Environment:
     env = Environment(
         loader=FileSystemLoader(str(TEMPLATES_DIR)),
-        autoescape=False,
+        # autoescape включается по расширению файла шаблона:
+        # для *.html.j2 текст рецепта экранируется через |e, остальные форматы — нет.
+        autoescape=select_autoescape(("html", "htm", "xml"), default_for_string=False),
         trim_blocks=True,
         lstrip_blocks=True,
         keep_trailing_newline=False,
