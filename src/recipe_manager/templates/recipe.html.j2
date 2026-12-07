@@ -1,56 +1,257 @@
-<h1>{{ name|md_escape }}</h1>
-<p>
-    Выход <code><strong>{{ portions }}</strong></code> {{ portions_label }}
-    {% if yield_qty %}
-        по <strong><code>{{ yield_qty }}</code> {{ (yield_unit|md_escape) if yield_unit else '' }}</strong>
-    {% endif %}
-</p>
+{#-  Полноценная HTML-страница рецепта: самодостаточная (CSS встроен),
+     пригодная для открытия в браузере и отправки по e-mail.
+     Контекст рендера см. docs_generator.build_context. -#}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ name|e }}</title>
+<style>
+    :root {
+        --paper:      #fbf7ef;
+        --card:       #ffffff;
+        --ink:        #2e2a26;
+        --ink-soft:   #6f675e;
+        --accent:     #c0392b;
+        --accent-2:   #d98e32;
+        --line:       #e7ded1;
+        --chip-bg:    #f3ead9;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        padding: 32px 16px 48px;
+        background:
+            radial-gradient(1200px 500px at 50% -200px, #f3e7cf 0%, transparent 70%),
+            var(--paper);
+        color: var(--ink);
+        font: 16px/1.6 Georgia, "Times New Roman", "PT Serif", serif;
+    }
+    .recipe {
+        max-width: 760px;
+        margin: 0 auto;
+        background: var(--card);
+        border-radius: 18px;
+        box-shadow: 0 10px 30px rgba(76, 58, 32, .12), 0 2px 6px rgba(76, 58, 32, .08);
+        overflow: hidden;
+    }
+    /* ---------- Шапка ---------- */
+    .hero {
+        padding: 36px 40px 24px;
+        background: linear-gradient(135deg, #fffdf8 0%, #fdf3e3 100%);
+        border-bottom: 1px solid var(--line);
+    }
+    .hero h1 {
+        margin: 0 0 14px;
+        font-size: clamp(26px, 5vw, 36px);
+        font-weight: 700;
+        letter-spacing: .3px;
+        color: var(--ink);
+    }
+    .hero h1::after {
+        content: "";
+        display: block;
+        width: 72px;
+        height: 4px;
+        margin-top: 12px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    }
+    .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 22px;
+        align-items: center;
+        color: var(--ink-soft);
+        font-size: 15px;
+    }
+    .meta .yield {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 6px;
+    }
+    .meta .num {
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--accent);
+        background: #fbeae5;
+        border-radius: 8px;
+        padding: 1px 9px;
+    }
+    .tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+        font: 12.5px/1 Verdana, Geneva, sans-serif;
+        color: #7a5c1e;
+        background: var(--chip-bg);
+        border: 1px solid #e6d6b4;
+        border-radius: 999px;
+        padding: 5px 11px 4px;
+        white-space: nowrap;
+    }
+    .intro {
+        margin: 18px 0 0;
+        color: var(--ink-soft);
+        font-style: italic;
+        font-size: 16.5px;
+    }
+    /* ---------- Тело ---------- */
+    .content { padding: 12px 40px 36px; }
 
-{% if tags %}
-    <p>
-        Теги: {{ tags|map('md_escape')|join(', ') }}
-    </p>
-{% endif %}
+    table.products {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 22px 0 10px;
+        font-size: 15.5px;
+    }
+    table.products thead th {
+        text-align: left;
+        font: 600 12px/1.4 Verdana, Geneva, sans-serif;
+        letter-spacing: .8px;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        padding: 10px 12px;
+        border-bottom: 2px solid var(--accent-2);
+    }
+    table.products thead th.qty { text-align: right; }
+    table.products tbody td {
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+    }
+    table.products tbody tr:nth-child(even) { background: #fdfaf4; }
+    table.products tbody tr:hover { background: #f7efe0; }
+    table.products tbody tr:last-child td { border-bottom: none; }
+    td.name { font-weight: 700; }
+    td.qty {
+        text-align: right;
+        white-space: nowrap;
+        font-family: Consolas, "Courier New", monospace;
+        font-weight: 700;
+        color: var(--accent);
+        font-size: 15px;
+    }
+    td.unit { color: var(--ink-soft); white-space: nowrap; }
+    td.comment { color: var(--ink-soft); font-size: 14px; font-style: italic; }
 
-{% if intro %}
-    <p>
-        {{ intro|md_escape }}
-    </p>
-{% endif %}
-<br>
+    .step {
+        display: flex;
+        gap: 16px;
+        margin: 20px 0;
+        padding: 4px 0;
+    }
+    .step-no {
+        flex: 0 0 34px;
+        height: 34px;
+        margin-top: 2px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+        color: #fff;
+        font: 700 15px/34px Verdana, Geneva, sans-serif;
+        text-align: center;
+        box-shadow: 0 3px 8px rgba(192, 57, 43, .3);
+    }
+    .step-text { margin: 4px 0 0; }
 
-<table border="0" cellspacing="0" cellpadding="5">
-    <tr>
-        <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: left"><small>Продукт</small>
-        </th>
-        <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: right"><small>Кол-во</small>
-        </th>
-        <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: left"><small>Ед.
-            изм.</small></th>
-        <th style="border-top: 1px solid black; border-bottom: 1px solid black; text-align: left">
-            <small>Комментарий</small></th>
-    </tr>
+    .closing {
+        margin-top: 30px;
+        padding: 16px 20px;
+        border-left: 4px solid var(--accent-2);
+        border-radius: 0 10px 10px 0;
+        background: #fdf6e9;
+        color: var(--ink-soft);
+    }
+    /* ---------- Печать ---------- */
+    @media print {
+        body { background: #fff; padding: 0; }
+        .recipe { box-shadow: none; border-radius: 0; max-width: none; }
+        .hero { border-bottom: 1px solid #ccc; }
+        table.products tbody tr:hover { background: transparent; }
+        .step-no { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+    @media (max-width: 560px) {
+        .hero, .content { padding-left: 20px; padding-right: 20px; }
+        table.products { font-size: 14px; }
+        td.comment, th.comment { display: none; }
+    }
+</style>
+</head>
+<body>
+<article class="recipe">
 
-    {% for block in blocks %}
-        {% if block.kind == 'products' %}
-            {% for p in block.rows %}
+    <header class="hero">
+        <h1>{{ name|e }}</h1>
+
+        <div class="meta">
+            <span class="yield">
+                Выход <span class="num">{{ portions }}</span> {{ portions_label }}
+                {%- if yield_qty %}
+                    &nbsp;по <strong>{{ yield_qty }}{{ (' ' ~ (yield_unit|e)) if yield_unit else '' }}</strong>
+                {%- endif %}
+            </span>
+            {%- if tags %}
+                <span class="tags">
+                    {%- for t in tags %}
+                        <span class="tag">{{ t|e }}</span>
+                    {%- endfor %}
+                </span>
+            {%- endif %}
+        </div>
+
+        {%- if intro %}
+            <p class="intro">{{ intro|e }}</p>
+        {%- endif %}
+    </header>
+
+    <section class="content">
+        {%- set ns = namespace(step_no = 0, table_open = false) %}
+        {%- for block in blocks %}
+            {%- if block.kind == 'products' %}
+                {%- if not ns.table_open %}
+        <table class="products">
+            <thead>
                 <tr>
-                    <td><strong>{{ p.name|md_escape }}</strong></td>
-                    <td align="right"><code><strong>{{ p.qty }}</strong></code></td>
-                    <td>{{ ('<strong>' ~ (p.unit|md_cell) ~ '</strong>') if p.unit else '' }}</td>
-                    <td><strong>{{ p.comment|md_escape }}</strong></td>
+                    <th>Продукт</th>
+                    <th class="qty">Кол-во</th>
+                    <th>Ед.&nbsp;изм.</th>
+                    <th class="comment">Комментарий</th>
                 </tr>
-            {% endfor %}
+            </thead>
+            <tbody>
+                {%- set ns.table_open = true %}
+                {%- endif %}
+                {%- for p in block.rows %}
+                <tr>
+                    <td class="name">{{ p.name|e }}</td>
+                    <td class="qty">{{ p.qty|trim }}</td>
+                    <td class="unit">{{ p.unit|e if p.unit else '&nbsp;' }}</td>
+                    <td class="comment">{{ p.comment|e if p.comment else '' }}</td>
+                </tr>
+                {%- endfor %}
+            {%- else %}
+                {%- if ns.table_open %}
+            </tbody>
+        </table>
+                {%- set ns.table_open = false %}
+                {%- endif %}
+                {%- set ns.step_no = ns.step_no + 1 %}
+        <div class="step">
+            <div class="step-no">{{ ns.step_no }}</div>
+            <p class="step-text">{{ block.text|e }}</p>
+        </div>
+            {%- endif %}
+        {%- endfor %}
+        {%- if ns.table_open %}
+            </tbody>
+        </table>
+        {%- endif %}
 
-        {% else %}
-            <tr>
-                <td colspan="4" align="left">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<em>{{ block.text|md_escape|one_line }}</em>
-                </td>
-            </tr>
+        {%- if closing %}
+        <div class="closing">{{ closing|e }}</div>
+        {%- endif %}
+    </section>
 
-        {% endif %}
-    {% endfor %}
-</table>
-{% if closing %}
-    {{ closing|md_escape }}
-{% endif %}
+</article>
+</body>
+</html>
