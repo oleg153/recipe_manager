@@ -211,7 +211,7 @@ class BreadRecipe:
         self.hydration: float = self._pop_non_negative(
             params, RecipeField.HYDRATION, "влажность рецепта"
         )
-        self.yield_qty: float = params.pop(RecipeField.YIELD_QTY, None)
+        self.yield_qty = params.pop(RecipeField.YIELD_QTY, 1)
 
         self.starter_name: str = ""
         self.recipe: dict[Ingredient, float] = self._build_recipe(params)
@@ -428,62 +428,12 @@ def cmd_type_recipe(args):
     print()
 
 
-def cmd_import_yaml(args):
-    """Разовый перенос рецептов из старого yaml-файла в таблицу dough."""
-    import yaml
-
-    with open(args.yaml_file, "r", encoding="utf-8") as file:
-        data = yaml.safe_load(file)
-    if not isinstance(data, dict) or data.get("magic_word") != "recipes_yaml":
-        raise ValueError("файл рецептов содержит нераспознаваемые данные")
-
-    db: Database = args.db
-    imported = skipped = 0
-    for entry in data.get("recipes", []):
-        flat = _yaml_entry_to_row(entry)
-        existing = db.conn.execute(
-            "SELECT id FROM dough WHERE name = ? COLLATE NOCASE", (flat["name"],)
-        ).fetchone()
-        if existing:
-            skipped += 1
-            continue
-        del flat["id"]
-        db.save_dough_recipe(flat)
-        imported += 1
-    print(f"Перенесено из yaml: {imported}, пропущено (уже есть): {skipped}")
-
-
-def _yaml_entry_to_row(entry: dict) -> dict:
-    """Конвертит запись старого yaml-формата в плоский словарь - строку таблицы dough."""
-    row: dict[str, Any] = {"id": None, "name": entry["name"]}
-    # в старом файле выход мог называться portion или yield_qty
-    yield_qty = entry.get("yield_qty", entry.get("portion"))
-    if yield_qty is not None:
-        row["yield_qty"] = yield_qty
-    for field in ("hydration", "egg", "salt", "sugar", "oil", "starch", "gluten",
-                  "yeast", "ascorbic_acid", "acetic_acid"):
-        if entry.get(field) is not None:
-            row[field] = entry[field]
-    starter = entry.get("starter") or {}
-    if StarterField.NAME in starter:
-        row["starter_name"] = starter[StarterField.NAME]
-    if StarterField.FLOUR_PART in starter:
-        row["starter_flour_part"] = starter[StarterField.FLOUR_PART]
-    if StarterField.HYDRATION in starter:
-        row["starter_hydration"] = starter[StarterField.HYDRATION]
-    for col, suffix in (("premium_flour", "premium"),
-                        ("first_grade_flour", "first_grade"),
-                        ("whole_grain_flour", "whole_grain")):
-        value = (entry.get("flour") or {}).get(suffix)
-        if value is not None:
-            row[col] = value
-    unknown = set(entry) - {
-        "name", "yield_qty", "portion", "hydration", "starter", "flour",
-        *(c for c in row),
-    }
-    if unknown:
-        raise ValueError(f"Неизвестные поля в yaml-рецепте {entry.get('name')}: {unknown}")
-    return row
+def get_recipes_yaml_data(filename):
+    with open(filename, "r", encoding="utf-8") as file:
+        recipes = yaml.safe_load(file)
+        if not isinstance(recipes, dict) or recipes.get("magic_word") != "recipes_yaml":
+            raise ValueError("файл рецептов содержит нераспознаваемые данные")
+        return recipes
 
 
 def parse_args(argv):
@@ -575,9 +525,8 @@ def main(argv=None):
         if args.command is None:
             cmd_list(args)
             return 0
-
         return args.func(args) or 0
-    except (ValueError, TypeError, KeyError, OSError, sqlite3.Error) as e:
+    except (ValueError, TypeError) as e:
         print(f"Ошибка: {e}", file=sys.stderr)
         return 1
 

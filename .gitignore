@@ -88,3 +88,5 @@ cython_debug/
 /.idea/vcs.xml
 /.idea/dataSources.xml
 /.idea/pyLspTools.xml
+
+tmp/
