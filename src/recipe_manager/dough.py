@@ -393,12 +393,7 @@ class BreadRecipe:
 
 
 def get_recipe_lines(args) -> list[str]:
-    rows: list[sqlite3.Row] = args.dough_rows
-    if args.id > len(rows):
-        raise ValueError(
-            f"Неверный номер рецепта {args.id}: в базе {len(rows)} рецепт(ов)"
-        )
-    row = rows[args.id - 1]
+    row = args.db.get_dough_recipe(args.id)
     recipe = BreadRecipe.from_db_row(row)
     header = f"{args.id:2}. {recipe.name}"
     lines: list[str] = [header, "=" * len(header)]
@@ -428,10 +423,6 @@ def cmd_list(args):
 
 def cmd_type_recipe(args):
     """Выводит рецепт по номеру (id записи в таблице dough)."""
-    n = len(args.dough_rows)
-    if args.id < 1 or args.id > n:
-        raise ValueError(f"Неверный номер рецепта {args.id}: должен быть от 1 до {n}")
-
     for l in get_recipe_lines(args):
         print(l)
     print()
@@ -586,7 +577,7 @@ def main(argv=None):
             return 0
 
         return args.func(args) or 0
-    except (ValueError, TypeError, KeyError, sqlite3.Error) as e:
+    except (ValueError, TypeError, KeyError, OSError, sqlite3.Error) as e:
         print(f"Ошибка: {e}", file=sys.stderr)
         return 1
 
