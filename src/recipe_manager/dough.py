@@ -1,10 +1,12 @@
 """
 Тесто
 
-Этот модуль совершенно независим от остальной части проекта. Он предназначен для расчета рецепта теста на
-основе соотношений ингредиентов и выхода.
+Модуль предназначен для расчета рецепта теста на основе соотношений ингредиентов
+и выхода. Данные рецептов хранятся в таблице ``dough`` общей базы данных SQLite
+(там же, где живут рецепты приложения: см. :mod:`recipe_manager.db`).
 
-Замечание: везде, где упоминается влажность, имеется ввиду пекарская влажность, то есть отношение воды к муке.
+Замечание: везде, где упоминается влажность, имеется ввиду пекарская влажность,
+то есть отношение воды к муке.
 
 Идея расчета рецепта:
 1. Основана на отношении общего количества воды и каждого ингредиента к количеству муки в рецепте
@@ -17,74 +19,45 @@
 4. Получение окончательного рецепта делается на основе нужного количества теста, расчета количеств муки, воды и закваски,
    и остальных ингредиентов
 
-Соотношения задаются в файле yaml.
-
-Список полей:
- - `name`: Название рецепта, произвольный текст
- - `hydration`: пекарская влажность теста (отношение вода/мука) 0.45 - пельмени, 0.7 - хлеб
- - `egg`: отношение массы яиц к массе муки
- - `salt`: отношение массы соли к массе муки
- - `sugar`: отношение массы сахара к массе муки
- - `oil`: отношение массы жира или масла к массе муки
- - `starter`: доля муки в закваске к общей массе муки в рецепте (для жидкой - 0.1, для Levita Madre - 0.14)
- - `starter_hydration`: отношение воды в закваске к муке в закваске (для жидкой - 1, для Levita Madre - 0.5)
- - `premium_flour`: доля муки высшего сорта в общем количестве муки (произвольное число)
- - `first_grade_flour`: доля муки первого сорта в общем количестве муки (произвольное число)
- - `whole_grain_flour`: доля цельнозерновой муки в общем количестве муки (произвольное число)
- - `starch`: отношение массы крахмала к массе муки
- - `gluten`: отношение массы глютена к массе муки
- - `yeast`: отношение массы дрожжей к массе муки
- - `ascorbic_acid`: отношение массы аскорбиновой кислоты к массе муки
- - `acetic_acid`: отношение массы уксусной кислоты к массе муки
-
-
-Примерный формат yaml базы данных:
-``` yaml
-magic_word: recipes_yaml
-
-recipes:
-- name: Хлеб цельнозерновой
-  yield_qty: 700
-  hydration: 0.77
-  salt: 0.02
-  sugar: 0.015
-  oil: 0.02
-  starter:
-    name: жидкая
-    part_of_total_flour: 0.1
-    hydration: 1
-  flour:
-    first_grade: 3
-    whole_grain: 1
-  yeast: 0.006
-
-- name: Пицца
-  yield_qty: 1400
-  hydration: 0.58
-  salt: 0.02
-  sugar: 0.015
-  oil: 0.04
-  starter:
-    name: жидкая
-    part_of_total_flour: 0.1
-    hydration: 1
-  flour:
-    first_grade: 1
-  gluten: 0.02
-  yeast: 0.007
+Формат таблицы БД ``dough`` (создаётся автоматически классом ``Database``):
+``` sql
+CREATE TABLE dough (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    name               TEXT NOT NULL UNIQUE, -- Название рецепта
+    yield_qty          REAL,                 -- выход теста, гр
+    hydration          REAL NOT NULL,        -- пекарская влажность теста (0.45 - пельмени, 0.7 - хлеб)
+    egg                REAL,                 -- отношение массы яиц к массе муки
+    salt               REAL,                 -- отношение массы соли к массе муки
+    sugar              REAL,                 -- отношение массы сахара к массе муки
+    oil                REAL,                 -- отношение массы жира или масла к массе муки
+    starter_name       TEXT,                 -- имя закваски (жидкая / Levita madre / ...)
+    starter_flour_part REAL,                 -- доля муки закваски в общей массе муки (жидкая - 0.1, LM - 0.14)
+    starter_hydration  REAL,                 -- влажность закваски (жидкая - 1, LM - 0.5)
+    premium_flour      REAL,                 -- доля муки высшего сорта (произвольное число)
+    first_grade_flour  REAL,                 -- доля муки первого сорта (произвольное число)
+    whole_grain_flour  REAL,                 -- доля цельнозерновой муки (произвольное число)
+    starch             REAL,                 -- отношение массы крахмала к массе муки
+    gluten             REAL,                 -- отношение массы глютена к массе муки
+    yeast              REAL,                 -- отношение массы дрожжей к массе муки
+    ascorbic_acid      REAL,                 -- отношение массы аскорбиновой кислоты к массе муки
+    acetic_acid        REAL                  -- отношение массы уксусной кислоты к массе муки
+);
 ```
+NULL в числовом поле означает, что параметр/ингредиент в рецепте не используется.
+
+Ранее данные хранились в отдельном yaml-файле; для разового переноса старых
+рецептов предусмотрена команда ``import-yaml`` (см. ниже).
 """
 
 import argparse
 import copy
+import sqlite3
 import sys
 from enum import StrEnum
-
-# from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-import yaml
+from .db import Database
 
 
 class RecipeField(StrEnum):
@@ -98,7 +71,7 @@ class RecipeField(StrEnum):
 
 
 class StarterField(StrEnum):
-    """Поля вложенного словаря 'starter'."""
+    """Поля (логические) закваски рецепта."""
 
     FLOUR_PART = "part_of_total_flour"
     HYDRATION = "hydration"
@@ -145,9 +118,14 @@ FLOUR_TYPES = (
     Ingredient.FL_WHOLE_GRAIN,
 )
 
+# Соответствие: столбец таблицы dough -> логическое поле рецепта.
+DOUGH_COLUMN_TO_FLOUR = {
+    "premium_flour": Ingredient.FL_PREMIUM,
+    "first_grade_flour": Ingredient.FL_FIRST_GRADE,
+    "whole_grain_flour": Ingredient.FL_WHOLE_GRAIN,
+}
+
 # Единый источник правды: (русское название, порядок сортировки в выдаче).
-# Раньше это были два параллельных словаря (_TRANSLATION и _SERIAL), которые
-# нужно было синхронизировать вручную при добавлении нового ингредиента.
 _INGREDIENT_INFO: dict[Ingredient, tuple[str, int]] = {
     Ingredient.WATER: ("Вода", 1),
     Ingredient.EGG: ("Яйцо", 2),
@@ -177,6 +155,42 @@ def _validate_top_level(params: dict) -> None:
         raise ValueError("Отсутствуют обязательные поля (name или hydration) в рецепте")
 
 
+def row_to_params(row: sqlite3.Row) -> dict[str, Any]:
+    """
+    Преобразует строку таблицы dough во «вложенный» словарь параметров
+    рецепта в формате, который ожидает BreadRecipe (секции starter и flour).
+    NULL-столбцы отбрасываются - значит, параметр в рецепте не используется.
+    """
+    params: dict[str, Any] = {
+        RecipeField.NAME: row["name"],
+        RecipeField.HYDRATION: row["hydration"],
+    }
+    if row["yield_qty"] is not None:
+        params[RecipeField.YIELD_QTY] = row["yield_qty"]
+
+    for ingredient in EXTRA_INGREDIENTS:
+        if row[ingredient.value] is not None:
+            params[ingredient.value] = row[ingredient.value]
+
+    if row["starter_flour_part"] is not None or row["starter_hydration"] is not None:
+        starter: dict[str, Any] = {}
+        if row[StarterField.NAME.value] is not None:
+            starter[StarterField.NAME] = row["starter_name"]
+        starter[StarterField.FLOUR_PART] = row["starter_flour_part"]
+        starter[StarterField.HYDRATION] = row["starter_hydration"]
+        params[RecipeField.STARTER] = starter
+
+    flour = {
+        flour_type.value: row[column]
+        for column, flour_type in DOUGH_COLUMN_TO_FLOUR.items()
+        if row[column] is not None
+    }
+    if flour:
+        params[RecipeField.FLOUR] = flour
+
+    return params
+
+
 class BreadRecipe:
     """
     Класс для расчета рецепта хлеба.
@@ -202,6 +216,11 @@ class BreadRecipe:
         self.starter_name: str = ""
         self.recipe: dict[Ingredient, float] = self._build_recipe(params)
         self.total: float = sum(self.recipe.values())
+
+    @classmethod
+    def from_db_row(cls, row: sqlite3.Row) -> "BreadRecipe":
+        """Создаёт рецепт из строки таблицы dough общей базы данных."""
+        return cls(row_to_params(row))
 
     def _build_recipe(self, params: dict) -> dict[Ingredient, float]:
         """
@@ -249,11 +268,11 @@ class BreadRecipe:
         flour_part = self._pop_non_negative(
             starter,
             StarterField.FLOUR_PART,
-            "доля муки в закваске (part_of_total_flour)",
+            "доля муки в закваске (starter_flour_part)",
             allow_zero=False,
         )
         hydration = self._pop_non_negative(
-            starter, StarterField.HYDRATION, "влажность закваски"
+            starter, StarterField.HYDRATION, "влажность закваски (starter_hydration)"
         )
 
         name_suffix = ""
@@ -270,7 +289,7 @@ class BreadRecipe:
         flour_required -= flour_part
         if not 0 < flour_required <= 1.0:
             raise ValueError(
-                f"Некорректная доля муки в закваске (part_of_total_flour) "
+                f"Некорректная доля муки в закваске (starter_flour_part) "
                 f'для рецепта "{self.name}"'
             )
 
@@ -347,6 +366,11 @@ class BreadRecipe:
         """
         if amount is None:
             amount = self.yield_qty
+        if not amount or amount <= 0:
+            raise ValueError(
+                f'Для рецепта "{self.name}" не указан выход (yield_qty), '
+                "задайте его в базе данных или передайте весом явно"
+            )
 
         coefficient = amount / self.total
 
@@ -369,14 +393,14 @@ class BreadRecipe:
 
 
 def get_recipe_lines(args) -> list[str]:
-    # id: int, recipe: BreadRecipe, recipe_yield: float, precision: int
-    recipe = BreadRecipe(args.recipes_db["recipes"][args.id - 1])
+    row = args.db.get_dough_recipe(args.id)
+    recipe = BreadRecipe.from_db_row(row)
     header = f"{args.id:2}. {recipe.name}"
     lines: list[str] = [header, "=" * len(header)]
 
-    recipe_yield: float = args.recipe_yield
+    recipe_yield: float | None = args.recipe_yield
     if not recipe_yield:
-        recipe_yield = recipe.yield_qty
+        recipe_yield = row["yield_qty"]
     if not recipe_yield or recipe_yield <= 0:
         raise ValueError(f"Не указан или указан неверный выход рецепта: {recipe_yield}")
 
@@ -392,19 +416,13 @@ def get_recipe_lines(args) -> list[str]:
 
 
 def cmd_list(args):
-    """Выводит список заголовков всех рецептов с номерами."""
-    for i, r in enumerate(args.recipes_db["recipes"]):
-        print(f"{i + 1:3}. {r['name']}")
+    """Выводит список заголовков всех рецептов теста с номерами."""
+    for row in args.dough_rows:
+        print(f"{row['id']:3}. {row['name']}")
 
 
 def cmd_type_recipe(args):
-    # def cmd_type_recipe(recipe: BreadRecipe, id, recipe_yield, details, precision):
-    """Выводит рецепт по номеру."""
-
-    n = len(args.recipes_db["recipes"])
-    if args.id < 1 or args.id > n:
-        raise ValueError(f"Неверный номер рецепта {args.id}: должен быть от 1 до {n}")
-
+    """Выводит рецепт по номеру (id записи в таблице dough)."""
     for l in get_recipe_lines(args):
         print(l)
     print()
@@ -428,23 +446,22 @@ def parse_args(argv):
         "--db",
         dest="db_file",
         type=str,
-        default="dough.yaml",
-        help="yaml файл с рецептами",
+        default="recipes.db",
+        help="файл общей базы данных SQLite (таблица dough)",
     )
     parser.add_argument(
         "--show_db",
         dest="show_db",
         action="store_true",
-        help="Показать расположения yaml файла с БД рецептов",
+        help="Показать расположения файла БД рецептов",
     )
 
     # --- команда ls / список ---
-    p_ls = subparsers.add_parser(
+    subparsers.add_parser(
         "ls",
         aliases=["список"],
         help="Вывести список заголовков всех рецептов",
-    )
-    p_ls.set_defaults(func=cmd_list)
+    ).set_defaults(func=cmd_list)
 
     # --- команда type / выведи ---
     p_type = subparsers.add_parser(
@@ -456,7 +473,7 @@ def parse_args(argv):
         "id",
         type=int,
         metavar="номер",
-        help="Номер рецепта",
+        help="Номер (id) рецепта в таблице dough",
     )
     p_type.add_argument(
         "recipe_yield",
@@ -465,15 +482,6 @@ def parse_args(argv):
         default=None,
         metavar="выход",
         help="Выход (необязательно)",
-    )
-    p_type.add_argument(
-        "-п",
-        "-d",
-        "--подробно",
-        "--details",
-        dest="details",
-        action="store_true",
-        help="Подробный вывод",
     )
     p_type.add_argument(
         "-т",
@@ -487,18 +495,31 @@ def parse_args(argv):
     )
     p_type.set_defaults(func=cmd_type_recipe)
 
+    # --- команда import-yaml / перенос из старого yaml ---
+    p_imp = subparsers.add_parser(
+        "import-yaml",
+        aliases=["перенеси"],
+        help="Перенести рецепты из старого yaml-файла в таблицу dough",
+    )
+    p_imp.add_argument(
+        "yaml_file",
+        metavar="yaml",
+        help="Путь к yaml-файлу с рецептами (старый формат)",
+    )
+    p_imp.set_defaults(func=cmd_import_yaml)
+
     return parser.parse_args(argv)
 
 
 def main(argv=None):
-
     args = parse_args(argv)
     try:
         if args.show_db:
             print(f'Файл БД "{Path(args.db_file).resolve()}"\n')
 
-        recipes_yaml = get_recipes_yaml_data(args.db_file)
-        args.recipes_db = recipes_yaml
+        db = Database(args.db_file)
+        args.db = db
+        args.dough_rows = db.list_dough_recipes()
 
         # 0. команда отсутствует → ведём себя как `ls`
         if args.command is None:
